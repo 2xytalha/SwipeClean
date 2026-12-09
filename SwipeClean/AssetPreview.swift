@@ -1,0 +1,115 @@
+import SwiftUI
+import Photos
+import AVKit
+
+struct AssetPreview: View {
+    let asset: PHAsset
+    var thumbnail = false
+    var onReady: (Bool) -> Void = { _ in }
+    @State private var image: UIImage?
+    @State private var failed = false
+    @State private var imageRequest: PHImageRequestID?
+    @State private var videoRequest: PHImageRequestID?
+    @State private var player: AVPlayer?
+    @State private var playing = false
+    @State private var videoFailed = false
+    @State private var generation = UUID()
+
+    var body: some View {
+        GeometryReader { geometry in
+            ZStack {
+                Color.black.opacity(0.92)
+                if playing, let player {
+                    VideoPlayer(player: player)
+                } else if let image {
+                    Image(uiImage: image)
+                        .resizable()
+                        .aspectRatio(contentMode: thumbnail ? .fill : .fit)
+                        .frame(width: geometry.size.width, height: geometry.size.height)
+                        .clipped()
+                } else if failed {
+                    VStack(spacing: 8) {
+                        Image(systemName: "icloud.slash")
+                        Text("Preview unavailable").font(.caption)
+                        if !thumbnail {
+                            Button("Retry") { load(size: geometry.size) }
+                        }
+                    }.foregroundStyle(.white)
+                } else {
+                    ProgressView().tint(.white)
+                }
+                if asset.mediaType == .video, image != nil, !playing {
+                    if thumbnail {
+                        Image(systemName: "play.circle.fill").font(.title2).foregroundStyle(.white)
+                    } else {
+                        Button {
+                            play()
+                        } label: {
+                            Image(systemName: "play.fill").font(.title2)
+                                .padding(18).background(.ultraThinMaterial, in: Circle())
+                        }.buttonStyle(.plain).foregroundStyle(.white)
+                        .disabled(videoRequest != nil)
+                    }
+                }
+                if videoFailed {
+                    VStack { Spacer(); Text("Video unavailable").font(.caption).padding(8).background(.black.opacity(0.7), in: Capsule()).foregroundStyle(.white) }.padding()
+                }
+            }
+            .clipped()
+            .onAppear { load(size: geometry.size) }
+            .onDisappear { cancel() }
+        }
+    }
+    private func load(size: CGSize) {
+        cancel()
+        let token = generation
+        failed = false
+        image = nil
+        onReady(false)
+        let options = PHImageRequestOptions()
+        options.deliveryMode = .opportunistic
+        options.resizeMode = .fast
+        options.isNetworkAccessAllowed = true
+        let scale = thumbnail ? 2.0 : 3.0
+        let target = CGSize(width: max(120, size.width * scale), height: max(120, size.height * scale))
+        imageRequest = PHImageManager.default().requestImage(for: asset, targetSize: target,
+                      contentMode: thumbnail ? .aspectFill : .aspectFit, options: options) { result, info in
+            DispatchQueue.main.async {
+                guard generation == token, (info?[PHImageCancelledKey] as? Bool) != true else { return }
+                if let result {
+                    image = result
+                    onReady(true)
+                } else if (info?[PHImageResultIsDegradedKey] as? Bool) != true {
+                    failed = true
+                }
+            }
+        }
+    }
+    private func play() {
+        videoFailed = false
+        let token = generation
+        let options = PHVideoRequestOptions()
+        options.isNetworkAccessAllowed = true
+        videoRequest = PHImageManager.default().requestPlayerItem(forVideo: asset, options: options) { item, _ in
+            DispatchQueue.main.async {
+                guard generation == token else { return }
+                videoRequest = nil
+                guard let item else { videoFailed = true; return }
+                let p = AVPlayer(playerItem: item)
+                player = p
+                playing = true
+                p.play()
+            }
+        }
+    }
+    private func cancel() {
+        generation = UUID()
+        if let imageRequest { PHImageManager.default().cancelImageRequest(imageRequest) }
+        if let videoRequest { PHImageManager.default().cancelImageRequest(videoRequest) }
+        imageRequest = nil
+        videoRequest = nil
+        player?.pause()
+        player = nil
+        playing = false
+    }
+}

@@ -1,0 +1,46 @@
+name: Build iOS IPA
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'SwipeClean/**'
+      - 'scripts/**'
+      - 'project.yml'
+      - '.github/workflows/build-ipa.yml'
+permissions:
+  contents: read
+concurrency:
+  group: ipa-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  build:
+    runs-on: macos-26
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - name: Prepare Xcode project
+        run: |
+          xcodebuild -version
+          brew list xcodegen >/dev/null 2>&1 || brew install xcodegen
+          swift scripts/generate-icon.swift
+          xcodegen generate
+      - name: Build unsigned device app
+        run: |
+          set -o pipefail
+          xcodebuild -project SwipeClean.xcodeproj -scheme SwipeClean -configuration Release -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath build CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" build
+      - name: Package unsigned IPA
+        run: |
+          mkdir -p Payload
+          cp -R build/Build/Products/Release-iphoneos/SwipeClean.app Payload/
+          test -f Payload/SwipeClean.app/SwipeClean
+          /usr/bin/file Payload/SwipeClean.app/SwipeClean
+          /usr/bin/zip -qry SwipeClean-unsigned.ipa Payload
+          unzip -t SwipeClean-unsigned.ipa
+      - name: Upload IPA
+        uses: actions/upload-artifact@v4
+        with:
+          name: SwipeClean-unsigned
+          path: SwipeClean-unsigned.ipa
+          if-no-files-found: error
+          retention-days: 14
