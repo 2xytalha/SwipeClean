@@ -2,6 +2,16 @@
 
 All notable changes to SwipeClean are documented here. / SwipeClean sürüm değişiklikleri.
 
+## [0.3.0] — 2026-12-10
+
+- Native Home, Swipe and Statistics tabs; category-specific queues and album browsing.
+- Local thumbnail analysis for similar photos, possible duplicates and blur; estimated large-file sizes.
+- Four-direction swipe feedback, favorite management, preview zoom, swipe preferences and autoplay.
+- First-launch and swipe guidance, accessible again in Settings.
+- Cleanup history and estimated deleted/pending sizes.
+- Photo/video compression creates a separate copy and never deletes originals.
+- English and Turkish localization; real-device testing pending.
+
 ## [0.2.0] — 2026-12-10
 
 ### Added

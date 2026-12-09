@@ -2,7 +2,7 @@ import SwiftUI
 import Photos
 
 enum MediaFilter: String, CaseIterable, Identifiable {
-    case all, photos, videos, screenshots
+    case all, photos, videos, screenshots, recordings, similar, duplicates, blurry, large
     var id: String { rawValue }
     var title: LocalizedStringKey {
         switch self {
@@ -10,6 +10,11 @@ enum MediaFilter: String, CaseIterable, Identifiable {
         case .photos: "Photos"
         case .videos: "Videos"
         case .screenshots: "Screenshots"
+        case .recordings: "Screen recordings"
+        case .similar: "Similar photos"
+        case .duplicates: "Possible duplicates"
+        case .blurry: "Blurry photos"
+        case .large: "Large files"
         }
     }
     func matches(_ asset: PHAsset) -> Bool {
@@ -18,6 +23,9 @@ enum MediaFilter: String, CaseIterable, Identifiable {
         case .photos: asset.mediaType == .image
         case .videos: asset.mediaType == .video
         case .screenshots: asset.mediaSubtypes.contains(.photoScreenshot)
+        case .recordings: asset.mediaSubtypes.contains(.videoScreenRecording)
+        case .large: MediaSizing.estimate(asset) >= 50_000_000
+        case .similar, .duplicates, .blurry: false
         }
     }
 }
@@ -41,6 +49,16 @@ struct Decision: Codable {
 
 @MainActor
 final class LibraryModel: ObservableObject {
+    @Published var albumID: String? { didSet { rebuildQueue() } }
+    @Published private(set) var albums: [AlbumEntry] = []
+    @Published private(set) var scanResults = SmartResults()
+    @Published private(set) var scanProgress: Double? = nil
+    @Published private(set) var scanFinished = false
+    @Published private(set) var favoriteOverrides: [String: Bool] = [:]
+    @Published private(set) var favoriteBusy = false
+    @Published private(set) var deletionHistory: [CleanupRecord] = []
+    private var albumMembers: Set<String> = []
+    private var scanTask: Task<Void, Never>?
     @Published var authorization = PHPhotoLibrary.authorizationStatus(for: .readWrite)
     @Published private(set) var assets: [PHAsset] = []
     @Published private(set) var decisions: [Decision] = []
@@ -75,6 +93,7 @@ final class LibraryModel: ObservableObject {
             decisions = saved
             reindex()
         }
+        if let data = UserDefaults.standard.data(forKey: "SwipeClean.history"), let saved = try? JSONDecoder().decode([CleanupRecord].self, from: data) { deletionHistory = saved }
         reload()
     }
 
@@ -82,9 +101,63 @@ final class LibraryModel: ObservableObject {
     var reviewedCount: Int { filtered.count - remaining.count }
     var upcoming: [PHAsset] { Array(remaining.prefix(4)) }
 
+    func matches(_ asset: PHAsset, _ category: MediaFilter) -> Bool {
+        switch category {
+        case .similar: scanResults.similar.contains(asset.localIdentifier)
+        case .duplicates: scanResults.duplicates.contains(asset.localIdentifier)
+        case .blurry: scanResults.blurry.contains(asset.localIdentifier)
+        default: category.matches(asset)
+        }
+    }
+    func count(_ category: MediaFilter) -> Int { assets.lazy.filter { self.matches($0, category) }.count }
+    var keptCount: Int { decisions.filter { !$0.delete && assetByID[$0.id] != nil }.count }
+    var totalReviewed: Int { decisions.filter { assetByID[$0.id] != nil }.count }
+    var totalDeleted: Int { deletionHistory.reduce(0) { $0 + $1.count } }
+    var estimatedDeletedBytes: Int64 { deletionHistory.reduce(0) { $0 + $1.estimatedBytes } }
+    var estimatedPendingBytes: Int64 { pending.reduce(0) { $0 + MediaSizing.estimate($1) } }
+    func favorite(_ asset: PHAsset) -> Bool { favoriteOverrides[asset.localIdentifier] ?? asset.isFavorite }
+    func changeFavorite(_ asset: PHAsset, to value: Bool) async {
+        guard !favoriteBusy, authorized, favorite(asset) != value else { return }
+        favoriteBusy = true
+        defer { favoriteBusy = false }
+        do {
+            try await PHPhotoLibrary.shared().performChanges { PHAssetChangeRequest(for: asset).isFavorite = value }
+            favoriteOverrides[asset.localIdentifier] = value
+            rebuildPending()
+        } catch { self.error = error.localizedDescription }
+    }
+    func select(_ category: MediaFilter, month: String? = nil, album: String? = nil) {
+        albumMembers = []
+        if let album, let collection = PHAssetCollection.fetchAssetCollections(withLocalIdentifiers: [album], options: nil).firstObject {
+            PHAsset.fetchAssets(in: collection, options: nil).enumerateObjects { item, _, _ in self.albumMembers.insert(item.localIdentifier) }
+        }
+        albumID = album
+        self.month = month
+        filter = category
+    }
+    func startScan() {
+        guard authorized, scanTask == nil else { return }
+        scanProgress = 0
+        scanFinished = false
+        let images = assets.filter { $0.mediaType == .image }
+        scanTask = Task {
+            let worker = Task.detached(priority: .utility) {
+                await SmartScanner.analyze(images) { progress in
+                    await MainActor.run { self.scanProgress = progress }
+                }
+            }
+            let result = await worker.value
+            scanResults = result
+            scanProgress = nil
+            scanFinished = true
+            scanTask = nil
+            rebuildQueue()
+        }
+    }
     private func rebuildQueue() {
-        let matches = assets.filter { filter.matches($0) &&
-            (month == nil || monthByID[$0.localIdentifier] == month) }
+        let matches = assets.filter { self.matches($0, filter) &&
+            (month == nil || monthByID[$0.localIdentifier] == month) &&
+            (albumID == nil || albumMembers.contains($0.localIdentifier)) }
         switch order {
         case .newest: filtered = matches
         case .oldest: filtered = Array(matches.reversed())
@@ -99,7 +172,7 @@ final class LibraryModel: ObservableObject {
     private func rebuildPending() {
         pending = decisions.compactMap { decision in
             guard decision.delete, let asset = assetByID[decision.id],
-                  !protectFavorites || !asset.isFavorite else { return nil }
+                  !protectFavorites || !favorite(asset) else { return nil }
             return asset
         }
     }
@@ -138,6 +211,12 @@ final class LibraryModel: ObservableObject {
         items.reserveCapacity(result.count)
         result.enumerateObjects { asset, _, _ in items.append(asset) }
         assets = items
+        favoriteOverrides = [:]
+        var userAlbums: [AlbumEntry] = []
+        PHAssetCollection.fetchAssetCollections(with: .album, subtype: .any, options: nil).enumerateObjects { collection, _, _ in
+            userAlbums.append(AlbumEntry(id: collection.localIdentifier, title: collection.localizedTitle ?? "Album"))
+        }
+        albums = userAlbums.sorted { $0.title.localizedStandardCompare($1.title) == .orderedAscending }
         assetByID = Dictionary(uniqueKeysWithValues: items.map { ($0.localIdentifier, $0) })
         monthByID = Dictionary(uniqueKeysWithValues: items.compactMap { asset in
             monthKey(asset).map { (asset.localIdentifier, $0) }
@@ -147,12 +226,16 @@ final class LibraryModel: ObservableObject {
             ($0.localIdentifier, randomRanks[$0.localIdentifier] ?? UInt64.random(in: UInt64.min...UInt64.max))
         })
         if let month, !months.contains(month) { self.month = nil }
+        if let albumID, let collection = PHAssetCollection.fetchAssetCollections(withLocalIdentifiers: [albumID], options: nil).firstObject {
+            albumMembers = []
+            PHAsset.fetchAssets(in: collection, options: nil).enumerateObjects { item, _, _ in self.albumMembers.insert(item.localIdentifier) }
+        }
         rebuildQueue()
         rebuildPending()
     }
     func decide(_ asset: PHAsset, delete: Bool) {
         guard !deleting, remaining.first?.localIdentifier == asset.localIdentifier,
-              !(delete && protectFavorites && asset.isFavorite) else { return }
+              !(delete && protectFavorites && favorite(asset)) else { return }
         decisions.append(Decision(id: asset.localIdentifier, delete: delete))
         decisionIDs.insert(asset.localIdentifier)
         remaining = remaining.dropFirst()
@@ -201,6 +284,8 @@ final class LibraryModel: ObservableObject {
                 PHAssetChangeRequest.deleteAssets(targets as NSArray)
             }
             let removed = Set(targets.map(\.localIdentifier))
+            deletionHistory.append(CleanupRecord(date: Date(), count: removed.count, estimatedBytes: targets.reduce(0) { $0 + MediaSizing.estimate($1) }))
+            if let data = try? JSONEncoder().encode(deletionHistory) { UserDefaults.standard.set(data, forKey: "SwipeClean.history") }
             decisions.removeAll { removed.contains($0.id) }
             reindex()
             persist()

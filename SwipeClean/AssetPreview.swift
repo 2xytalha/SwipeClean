@@ -6,6 +6,7 @@ struct AssetPreview: View {
     let asset: PHAsset
     var thumbnail = false
     var cardMode = false
+    var autoplay = false
     var onReady: (Bool) -> Void = { _ in }
     @State private var image: UIImage?
     @State private var failed = false
@@ -77,6 +78,7 @@ struct AssetPreview: View {
                 if let result {
                     image = result
                     onReady(true)
+                    if autoplay && asset.mediaType == .video && !playing && videoRequest == nil && !videoFailed { play() }
                 } else if (info?[PHImageResultIsDegradedKey] as? Bool) != true {
                     failed = true
                 }
