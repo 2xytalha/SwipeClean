@@ -1,0 +1,48 @@
+# Changelog
+
+All notable changes to SwipeClean are documented here. / SwipeClean sürüm değişiklikleri.
+
+## [0.2.0] — 2026-12-10
+
+### Added
+- Gallery statistics accessible from the top-left toolbar button.
+- Newest-first, oldest-first and random sorting with a saved preference.
+- Developer information, website, GitHub link and version in Settings.
+- Preloading and caching of upcoming photo previews.
+
+### Improved
+- Isolated swipe gesture state from the gallery dashboard.
+- Cached filtered queues and reduced repeated full-library calculations.
+- Animated card dismissal and velocity-aware swipe recognition.
+- Background persistence of review decisions.
+- Bottom-aligned in-app deletion confirmation with a cancel button.
+
+### Türkçe
+- Sol üst butona galeri istatistikleri eklendi.
+- En yeni, en eski ve rastgele sıralama seçenekleri.
+- Ayarlarda geliştirici, GitHub, web sitesi ve sürüm bilgisi.
+- Görüntü ön yükleme, önbellek ve kaydırma optimizasyonları.
+- Silme onayı ekranın altına taşındı.
+
+Performance improvements are implemented; real-device frame-rate measurements are not yet available.
+
+## [0.1.0] — 2026-12-10
+
+### Initial release
+- Native SwiftUI photo and video review with PhotoKit.
+- Swipe left to mark for deletion, right to keep, and undo.
+- Final review grid, individual restore and native iOS deletion confirmation.
+- Video playback, media and month filters, favorite protection.
+- Persistent local review progress, appearance settings, haptics.
+- English and Turkish localization.
+- Automated unsigned IPA build on GitHub Actions.
+
+### Türkçe
+- İlk native iOS sürümü: fotoğraf ve videolarda sağa/sola kaydırma.
+- Geri alma, toplu silme öncesi inceleme ve iOS onayı.
+- Video oynatma, medya ve ay filtreleri, favori koruması.
+- İlerleme kaydı, tema seçenekleri, titreşim ve iki dil desteği.
+- GitHub Actions ile otomatik IPA derleme.
+
+[0.2.0]: https://github.com/2xytalha/SwipeClean/compare/v0.1.0...v0.2.0
+[0.1.0]: https://github.com/2xytalha/SwipeClean/releases/tag/v0.1.0

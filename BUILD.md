@@ -1,9 +1,10 @@
-# SwipeClean — v0.1.0
+# SwipeClean — Build & installation
 
 Native SwiftUI photo/video review for iOS 17+; Liquid Glass controls on iOS 26+.
 No account, server, analytics or advertising. PhotoKit may download iCloud previews via Apple.
 
 ## iPhone installation
+Published versions are available from [GitHub Releases](https://github.com/2xytalha/SwipeClean/releases). For development builds, follow these steps:
 1. Open the repository's Actions tab, choose Build iOS IPA, then Run workflow on main (or open the automatically triggered run).
 2. When green, download the SwipeClean-unsigned artifact. Unzip the outer ZIP in Files.
 3. Import SwipeClean-unsigned.ipa into ESign or KawaSigner. Sign using your own valid certificate and provisioning profile, then install.
@@ -15,5 +16,5 @@ Deleted items generally remain in Recently Deleted until permanently deleted via
 
 ## Development
 On macOS with Xcode 26 and XcodeGen: run `swift scripts/generate-icon.swift`, `xcodegen generate`, then open SwipeClean.xcodeproj. CI does this automatically.
-The app saves review decisions locally using UserDefaults. Resetting review progress does not delete media.
+The app saves review decisions locally using UserDefaults. Starting with v0.2.0, it also saves the selected review order. Resetting review progress does not delete media.
 Before relying on the app, test with disposable photos/videos: full and limited permissions, swipe, undo, video playback, review restore, cancellation of iOS confirmation, confirmed deletion, iCloud preview, theme and relaunch.

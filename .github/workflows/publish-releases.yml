@@ -1,0 +1,41 @@
+name: Publish versioned releases
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/publish-releases.yml'
+permissions:
+  contents: write
+  actions: read
+concurrency:
+  group: publish-versioned-releases
+  cancel-in-progress: false
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Publish historical versions and attach their built IPAs
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          publish() {
+            local tag="$1" commit="$2" run="$3" title="$4" latest="$5"
+            local dest="release-assets/$tag"
+            mkdir -p "$dest"
+            gh run download "$run" --name SwipeClean-unsigned --dir "$dest"
+            test -s "$dest/SwipeClean-unsigned.ipa"
+            unzip -tq "$dest/SwipeClean-unsigned.ipa"
+            mv "$dest/SwipeClean-unsigned.ipa" "$dest/SwipeClean-$tag-unsigned.ipa"
+            if gh release view "$tag" >/dev/null 2>&1; then
+              echo "Release $tag already exists; leaving it unchanged."
+            else
+              gh release create "$tag" "$dest/SwipeClean-$tag-unsigned.ipa" --target "$commit" --title "$title" --notes-file "docs/releases/$tag.md" --latest="$latest"
+            fi
+          }
+          publish v0.1.0 72533b79b987aac9e061c602077da1ff89a8206a 48407968913 "SwipeClean v0.1.0 — Initial Release" false
+          publish v0.2.0 060c7f9c47a8a7a2b52b9511ddd5e71730f2f7f7 48416541595 "SwipeClean v0.2.0 — Performance & Usability" true
