@@ -46,19 +46,27 @@ Kaydırırken hiçbir öğe doğrudan silinmez. Silinen öğeler Fotoğraflar uy
 - Türkçe ve İngilizce dil desteği.
 - Titreşim geri bildirimi ve silme öncesi inceleme.
 
-## İndirme ve kurulum
+## Sideloading (Kurulum)
 
-**Gereksinimler:** iOS 17 veya üzeri iPhone, uyumlu sertifika ve provisioning profili.
+SwipeClean, iOS 17 ve üzeri iPhone'larda [AltStore Classic](https://altstore.io/) veya [SideStore](https://sidestore.io/) ile kurulabilir.
 
-IPA dosyaları imzasızdır; App Store üzerinden dağıtılmaz.
+### Kaynağı ekle (önerilen)
 
-1. [Releases](https://github.com/2xytalha/SwipeClean/releases) sayfasından istediğin IPA'yı indir. Alternatif olarak [v0.2.0 başarılı derlemesinin](https://github.com/2xytalha/SwipeClean/actions/runs/48416541595) Artifacts bölümünü kullan (giriş gerekebilir ve dosyaların süresi dolabilir).
-2. ZIP olarak indirdiysen Dosyalar uygulamasında çıkart.
-3. IPA'yı ESign veya KawaSigner gibi uyumlu bir imzalama aracına aktar.
-4. Kendi geçerli sertifikan ve profilinle imzala ve kur.
-5. Fotoğraflar erişimine izin ver. Tüm galeriyi incelemek için tam erişim gerekir.
+Uygulamayı görüntülemek ve yeni sürümler kaynağa eklendiğinde güncellemeleri almak için aşağıdaki adresi AltStore Classic veya SideStore'a kaynak olarak ekle:
 
-Güncelleme sırasında mümkünse aynı Bundle ID ve uyumlu imzalama bilgilerini kullan. İlk silme testini önemsiz fotoğraflarla yap.
+```text
+https://raw.githubusercontent.com/2xytalha/SwipeClean/main/sideload/source.json
+```
+
+### IPA dosyasını manuel kur
+
+1. iPhone'unda [Releases](https://github.com/2xytalha/SwipeClean/releases) sayfasından `SwipeClean-v<sürüm>-unsigned.ipa` dosyasını indir.
+2. AltStore Classic veya SideStore'u aç, **My Apps** bölümünde **+** simgesine dokun ve IPA dosyasını seç.
+3. Geçerli bir imzalama sertifikan ve uyumlu provisioning profilin varsa IPA'yı kendin imzalayıp kurabilirsin.
+
+IPA imzasızdır ve kurulmadan önce imzalanmalıdır. SwipeClean'i açınca Fotoğraflar erişimine izin ver. Tüm galeriyi incelemek için tam erişim gerekir.
+
+Güncellerken ilerlemenin korunması için aynı Bundle ID ve uyumlu imzalama bilgilerini kullan. İlk silme testini önemsiz öğelerle yap.
 
 ## Kaynak koddan derleme
 

@@ -1,0 +1,49 @@
+{
+  "name": "SwipeClean",
+  "identifier": "com.talha.swipeclean.source",
+  "sourceURL": "https://raw.githubusercontent.com/2xytalha/SwipeClean/main/sideload/source.json",
+  "subtitle": "A cleaner photo library, one swipe at a time.",
+  "description": "Official SwipeClean releases by Talha Ateş.",
+  "iconURL": "https://raw.githubusercontent.com/2xytalha/SwipeClean/main/sideload/icon.png",
+  "website": "https://talhaates.qd.je",
+  "tintColor": "#00BFA6",
+  "apps": [
+    {
+      "name": "SwipeClean",
+      "bundleIdentifier": "com.talha.swipeclean",
+      "developerName": "Talha Ateş",
+      "subtitle": "Swipe to clean your photo library.",
+      "localizedDescription": "Review photos and videos, swipe to keep or mark for deletion, and confirm your selection with iOS. No ads, accounts or analytics.",
+      "iconURL": "https://raw.githubusercontent.com/2xytalha/SwipeClean/main/sideload/icon.png",
+      "tintColor": "#00BFA6",
+      "category": "photo-video",
+      "versions": [
+        {
+          "version": "0.2.0",
+          "buildVersion": "2",
+          "date": "2026-12-09T22:22:01Z",
+          "localizedDescription": "Improved swipe performance, preloading, sorting, statistics and deletion confirmation.",
+          "downloadURL": "https://github.com/2xytalha/SwipeClean/releases/download/v0.2.0/SwipeClean-v0.2.0-unsigned.ipa",
+          "size": 273845,
+          "minOSVersion": "17.0"
+        },
+        {
+          "version": "0.1.0",
+          "buildVersion": "1",
+          "date": "2026-12-09T22:21:57Z",
+          "localizedDescription": "Initial release with photo and video review, filters, undo and batch deletion.",
+          "downloadURL": "https://github.com/2xytalha/SwipeClean/releases/download/v0.1.0/SwipeClean-v0.1.0-unsigned.ipa",
+          "size": 240589,
+          "minOSVersion": "17.0"
+        }
+      ],
+      "appPermissions": {
+        "entitlements": [],
+        "privacy": {
+          "NSPhotoLibraryUsageDescription": "SwipeClean needs access to review and delete only the photos and videos you choose. / Seçtiğiniz fotoğraf ve videoları incelemek ve silmek için galeri erişimi gerekir."
+        }
+      }
+    }
+  ],
+  "news": []
+}

@@ -7,7 +7,7 @@ No account, server, analytics or advertising. PhotoKit may download iCloud previ
 Published versions are available from [GitHub Releases](https://github.com/2xytalha/SwipeClean/releases). For development builds, follow these steps:
 1. Open the repository's Actions tab, choose Build iOS IPA, then Run workflow on main (or open the automatically triggered run).
 2. When green, download the SwipeClean-unsigned artifact. Unzip the outer ZIP in Files.
-3. Import SwipeClean-unsigned.ipa into ESign or KawaSigner. Sign using your own valid certificate and provisioning profile, then install.
+3. Import SwipeClean-unsigned.ipa into AltStore Classic or SideStore via My Apps > +, or sign using your own valid certificate and compatible provisioning profile and install.
 4. Grant full Photos access for full-library review. A limited grant only shows selected assets.
 5. Left marks for deletion, right keeps, undo reverses the last decision. Review the queue before confirming the native iOS delete prompt.
 

@@ -47,19 +47,27 @@ Nothing is deleted merely by swiping. Deleted media goes to the **Recently Delet
 - English and Turkish localization.
 - Haptic feedback and a final deletion review.
 
-## Download & install
+## Sideloading
 
-**Requirements:** iPhone running iOS 17 or later, a compatible signing certificate and provisioning profile.
+SwipeClean is available for iPhone running iOS 17 or later. You can sideload it with [AltStore Classic](https://altstore.io/) or [SideStore](https://sidestore.io/).
 
-The builds are unsigned IPA files, not App Store distributions.
+### Add the source (recommended)
 
-1. Open [Releases](https://github.com/2xytalha/SwipeClean/releases) and download the desired IPA. Alternatively, use the [latest successful build for v0.2.0](https://github.com/2xytalha/SwipeClean/actions/runs/48416541595) and download its artifact (GitHub login may be required; artifacts expire).
-2. If downloaded as a ZIP, extract it in the Files app.
-3. Import `SwipeClean-unsigned.ipa` into your preferred compatible signing tool, such as ESign or KawaSigner.
-4. Sign with your own valid signing assets and install on your iPhone.
-5. Grant Photos access. Full access allows full-library review; limited access shows only the selected items.
+Add the SwipeClean source in AltStore Classic or SideStore to browse the app and receive updates when new versions are added to the source:
 
-To update, use the same bundle identifier and compatible signing identity where possible. Back up important media and test deletion with nonessential items first.
+```text
+https://raw.githubusercontent.com/2xytalha/SwipeClean/main/sideload/source.json
+```
+
+### Install the IPA manually
+
+1. Download `SwipeClean-v<version>-unsigned.ipa` from [Releases](https://github.com/2xytalha/SwipeClean/releases) on your iPhone.
+2. Open AltStore Classic or SideStore, tap **+** in **My Apps**, and select the downloaded IPA.
+3. If you already have a valid signing certificate and compatible provisioning profile, you can instead sign the IPA yourself and install it.
+
+The IPA is unsigned and must be signed before installation. Grant Photos access after opening SwipeClean. Full access is needed to review the entire library.
+
+To preserve review progress when updating, keep the same bundle identifier and compatible signing identity. Test deletion with nonessential items first.
 
 ## Build from source
 
