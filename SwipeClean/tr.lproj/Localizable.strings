@@ -52,3 +52,20 @@
 "Continue to iOS confirmation" = "iOS onayına devam et";
 "Deleted media goes to the Recently Deleted album." = "Silinen medya Son Silinenler albümüne taşınır.";
 "Restore to review" = "İncelemeye geri al";
+
+"Newest first" = "En yeniden başla";
+"Oldest first" = "En eskiden başla";
+"Random order" = "Rastgele";
+"Sort order" = "Sıralama";
+"Statistics" = "İstatistikler";
+"Library overview" = "Galeri özeti";
+"Total media" = "Toplam medya";
+"Reviewed" = "İncelenen";
+"Marked for deletion" = "Silinmek üzere işaretlenen";
+"Current filter" = "Mevcut filtre";
+"Remaining" = "Kalan";
+"Developer" = "Geliştirici";
+"GitHub" = "GitHub";
+"Website" = "Web sitesi";
+"Version" = "Sürüm";
+"Cancel" = "Vazgeç";

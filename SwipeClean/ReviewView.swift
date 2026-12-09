@@ -30,19 +30,37 @@ struct ReviewView: View {
                                             Image(systemName: "checkmark.circle.fill").foregroundStyle(.white)
                                                 .padding(6).background(.red, in: Circle()).padding(5)
                                         }
-                                }.buttonStyle(.plain)
+                                }.buttonStyle(.plain).disabled(confirm || model.deleting)
                             }
                         }.padding(.horizontal)
                     }
                 }
-                Button(role: .destructive) {
-                    confirmedIDs = model.pending.map(\.localIdentifier)
-                    confirm = true
-                } label: {
-                    if model.deleting { ProgressView().frame(maxWidth: .infinity).padding(8) }
-                    else { Text("Delete \(model.pending.count) items").frame(maxWidth: .infinity).padding(8) }
-                }.buttonStyle(.borderedProminent).tint(.red)
-                .disabled(model.pending.isEmpty || model.deleting).padding()
+                Spacer(minLength: 0)
+                VStack(spacing: 12) {
+                    if confirm {
+                        Text("Delete selected items?").font(.headline)
+                        Text("Deleted media goes to the Recently Deleted album.")
+                            .font(.footnote).foregroundStyle(.secondary).multilineTextAlignment(.center)
+                        Button(role: .destructive) {
+                            let ids = confirmedIDs
+                            confirm = false
+                            Task { await model.deleteReviewed(ids); if model.deletedCount != nil { dismiss() } }
+                        } label: {
+                            Text("Continue to iOS confirmation").frame(maxWidth: .infinity).padding(8)
+                        }
+                        .buttonStyle(.borderedProminent).tint(.red)
+                        Button("Cancel") { confirm = false }.buttonStyle(.bordered)
+                    } else {
+                        Button(role: .destructive) {
+                            confirmedIDs = model.pending.map(\.localIdentifier)
+                            confirm = true
+                        } label: {
+                            if model.deleting { ProgressView().frame(maxWidth: .infinity).padding(8) }
+                            else { Text("Delete \(model.pending.count) items").frame(maxWidth: .infinity).padding(8) }
+                        }.buttonStyle(.borderedProminent).tint(.red)
+                        .disabled(model.pending.isEmpty || model.deleting)
+                    }
+                }.padding()
             }
             .navigationTitle("Review deletion list")
             .navigationBarTitleDisplayMode(.inline)
@@ -50,12 +68,6 @@ struct ReviewView: View {
                 ToolbarItem(placement: .cancellationAction) { Button("Done") { dismiss() }.disabled(model.deleting) }
             }
             .interactiveDismissDisabled(model.deleting)
-            .confirmationDialog("Delete selected items?", isPresented: $confirm, titleVisibility: .visible) {
-                Button("Continue to iOS confirmation", role: .destructive) {
-                    let ids = confirmedIDs
-                    Task { await model.deleteReviewed(ids); if model.deletedCount != nil { dismiss() } }
-                }
-            } message: { Text("Deleted media goes to the Recently Deleted album.") }
             .sheet(isPresented: $showPreview) {
                 if let preview {
                     VStack {

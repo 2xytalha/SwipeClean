@@ -52,3 +52,20 @@
 "Continue to iOS confirmation" = "Continue to iOS confirmation";
 "Deleted media goes to the Recently Deleted album." = "Deleted media goes to the Recently Deleted album.";
 "Restore to review" = "Restore to review";
+
+"Newest first" = "Newest first";
+"Oldest first" = "Oldest first";
+"Random order" = "Random order";
+"Sort order" = "Sort order";
+"Statistics" = "Statistics";
+"Library overview" = "Library overview";
+"Total media" = "Total media";
+"Reviewed" = "Reviewed";
+"Marked for deletion" = "Marked for deletion";
+"Current filter" = "Current filter";
+"Remaining" = "Remaining";
+"Developer" = "Developer";
+"GitHub" = "GitHub";
+"Website" = "Website";
+"Version" = "Version";
+"Cancel" = "Cancel";

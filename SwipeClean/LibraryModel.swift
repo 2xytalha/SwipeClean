@@ -22,6 +22,18 @@ enum MediaFilter: String, CaseIterable, Identifiable {
     }
 }
 
+enum MediaOrder: String, CaseIterable, Identifiable {
+    case newest, oldest, random
+    var id: String { rawValue }
+    var title: LocalizedStringKey {
+        switch self {
+        case .newest: "Newest first"
+        case .oldest: "Oldest first"
+        case .random: "Random order"
+        }
+    }
+}
+
 struct Decision: Codable {
     var id: String
     var delete: Bool
@@ -32,18 +44,32 @@ final class LibraryModel: ObservableObject {
     @Published var authorization = PHPhotoLibrary.authorizationStatus(for: .readWrite)
     @Published private(set) var assets: [PHAsset] = []
     @Published private(set) var decisions: [Decision] = []
-    @Published var filter: MediaFilter = .all
-    @Published var month: String? = nil
-    @Published var protectFavorites = true
+    @Published var filter: MediaFilter = .all { didSet { rebuildQueue() } }
+    @Published var month: String? = nil { didSet { rebuildQueue() } }
+    @Published var order: MediaOrder = .newest {
+        didSet {
+            UserDefaults.standard.set(order.rawValue, forKey: "SwipeClean.order")
+            rebuildQueue()
+        }
+    }
+    @Published var protectFavorites = true { didSet { rebuildPending() } }
+    @Published private(set) var filtered: [PHAsset] = []
+    @Published private(set) var remaining: ArraySlice<PHAsset> = []
+    @Published private(set) var pending: [PHAsset] = []
+    @Published private(set) var months: [String] = []
     @Published private(set) var deleting = false
     @Published var error: String?
     @Published var deletedCount: Int? = nil
 
     private let key = "SwipeClean.decisions.v1"
     private var decisionIDs = Set<String>()
-    private var pendingIDs = Set<String>()
+    private var assetByID: [String: PHAsset] = [:]
+    private var monthByID: [String: String] = [:]
+    private var randomRanks: [String: UInt64] = [:]
+    private let saveQueue = DispatchQueue(label: "SwipeClean.save", qos: .utility)
 
     init() {
+        order = MediaOrder(rawValue: UserDefaults.standard.string(forKey: "SwipeClean.order") ?? "") ?? .newest
         if let data = UserDefaults.standard.data(forKey: key),
            let saved = try? JSONDecoder().decode([Decision].self, from: data) {
             decisions = saved
@@ -53,15 +79,30 @@ final class LibraryModel: ObservableObject {
     }
 
     var authorized: Bool { authorization == .authorized || authorization == .limited }
-    var filtered: [PHAsset] {
-        assets.filter { filter.matches($0) && (month == nil || monthKey($0) == month) }
-    }
-    var remaining: [PHAsset] { filtered.filter { !decisionIDs.contains($0.localIdentifier) } }
-    var pending: [PHAsset] {
-        assets.filter { pendingIDs.contains($0.localIdentifier) && (!protectFavorites || !$0.isFavorite) }
-    }
-    var months: [String] { Array(Set(assets.compactMap(monthKey))).sorted(by: >) }
     var reviewedCount: Int { filtered.count - remaining.count }
+    var upcoming: [PHAsset] { Array(remaining.prefix(4)) }
+
+    private func rebuildQueue() {
+        let matches = assets.filter { filter.matches($0) &&
+            (month == nil || monthByID[$0.localIdentifier] == month) }
+        switch order {
+        case .newest: filtered = matches
+        case .oldest: filtered = Array(matches.reversed())
+        case .random:
+            filtered = matches.sorted {
+                (randomRanks[$0.localIdentifier] ?? 0) < (randomRanks[$1.localIdentifier] ?? 0)
+            }
+        }
+        remaining = ArraySlice(filtered.filter { !decisionIDs.contains($0.localIdentifier) })
+    }
+
+    private func rebuildPending() {
+        pending = decisions.compactMap { decision in
+            guard decision.delete, let asset = assetByID[decision.id],
+                  !protectFavorites || !asset.isFavorite else { return nil }
+            return asset
+        }
+    }
 
     func monthKey(_ asset: PHAsset) -> String? {
         guard let date = asset.creationDate else { return nil }
@@ -84,7 +125,10 @@ final class LibraryModel: ObservableObject {
     }
     func reload() {
         authorization = PHPhotoLibrary.authorizationStatus(for: .readWrite)
-        guard authorized else { assets = []; return }
+        guard authorized else {
+            assets = []; assetByID = [:]; monthByID = [:]; months = []
+            rebuildQueue(); rebuildPending(); return
+        }
         let options = PHFetchOptions()
         options.sortDescriptors = [NSSortDescriptor(key: "creationDate", ascending: false)]
         options.predicate = NSPredicate(format: "mediaType == %d OR mediaType == %d",
@@ -94,27 +138,49 @@ final class LibraryModel: ObservableObject {
         items.reserveCapacity(result.count)
         result.enumerateObjects { asset, _, _ in items.append(asset) }
         assets = items
+        assetByID = Dictionary(uniqueKeysWithValues: items.map { ($0.localIdentifier, $0) })
+        monthByID = Dictionary(uniqueKeysWithValues: items.compactMap { asset in
+            monthKey(asset).map { (asset.localIdentifier, $0) }
+        })
+        months = Array(Set(monthByID.values)).sorted(by: >)
+        randomRanks = Dictionary(uniqueKeysWithValues: items.map {
+            ($0.localIdentifier, randomRanks[$0.localIdentifier] ?? UInt64.random(in: UInt64.min...UInt64.max))
+        })
         if let month, !months.contains(month) { self.month = nil }
+        rebuildQueue()
+        rebuildPending()
     }
     func decide(_ asset: PHAsset, delete: Bool) {
         guard !deleting, remaining.first?.localIdentifier == asset.localIdentifier,
               !(delete && protectFavorites && asset.isFavorite) else { return }
         decisions.append(Decision(id: asset.localIdentifier, delete: delete))
+        decisionIDs.insert(asset.localIdentifier)
+        remaining = remaining.dropFirst()
+        if delete { pending.append(asset) }
         persist()
     }
     func undo() {
         guard !deleting, !decisions.isEmpty else { return }
         decisions.removeLast()
+        reindex()
+        rebuildQueue()
+        rebuildPending()
         persist()
     }
     func restore(_ asset: PHAsset) {
         guard !deleting else { return }
         decisions.removeAll { $0.id == asset.localIdentifier }
+        reindex()
+        rebuildQueue()
+        rebuildPending()
         persist()
     }
     func clearProgress() {
         guard !deleting else { return }
         decisions.removeAll()
+        reindex()
+        rebuildQueue()
+        rebuildPending()
         persist()
     }
     func deleteReviewed(_ ids: [String]) async {
@@ -136,6 +202,7 @@ final class LibraryModel: ObservableObject {
             }
             let removed = Set(targets.map(\.localIdentifier))
             decisions.removeAll { removed.contains($0.id) }
+            reindex()
             persist()
             reload()
             deletedCount = removed.count
@@ -146,12 +213,15 @@ final class LibraryModel: ObservableObject {
     }
     private func reindex() {
         decisionIDs = Set(decisions.map(\.id))
-        pendingIDs = Set(decisions.filter(\.delete).map(\.id))
     }
+    func flushProgress() { saveQueue.sync {} }
     private func persist() {
-        reindex()
-        if let data = try? JSONEncoder().encode(decisions) {
-            UserDefaults.standard.set(data, forKey: key)
+        let snapshot = decisions
+        let storageKey = key
+        saveQueue.async {
+            if let data = try? JSONEncoder().encode(snapshot) {
+                UserDefaults.standard.set(data, forKey: storageKey)
+            }
         }
     }
 }

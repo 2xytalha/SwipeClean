@@ -10,8 +10,7 @@ struct ContentView: View {
     @State private var showReview = false
     @State private var showSettings = false
     @State private var reset = false
-    @State private var offset: CGFloat = 0
-    @State private var readyID: String?
+    @State private var showStats = false
 
     var body: some View {
         NavigationStack {
@@ -19,11 +18,12 @@ struct ContentView: View {
                 if model.authorized {
                     dashboard
                     if let asset = model.remaining.first {
-                        swipeCard(asset)
-                        controls(asset)
+                        SwipeDeck(asset: asset, model: model)
+                            .id(asset.localIdentifier)
                     } else {
                         Spacer()
                         ContentUnavailableView("All caught up!", systemImage: "checkmark.seal", description: Text("Choose another filter or review your deletion list."))
+                        Button("Undo") { model.undo() }.disabled(model.decisions.isEmpty)
                         Spacer()
                     }
                     reviewButton
@@ -51,7 +51,9 @@ struct ContentView: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {
-                    Image(systemName: "sparkles").foregroundStyle(.mint)
+                    Button { showStats = true } label: {
+                        Image(systemName: "chart.bar.xaxis").foregroundStyle(.mint)
+                    }.accessibilityLabel("Statistics").disabled(!model.authorized)
                 }
                 ToolbarItem(placement: .topBarTrailing) {
                     Button { showSettings = true } label: { Image(systemName: "gearshape") }
@@ -60,9 +62,16 @@ struct ContentView: View {
             }
             .sheet(isPresented: $showReview) { ReviewView(model: model) }
             .sheet(isPresented: $showSettings) { settings }
+            .sheet(isPresented: $showStats) { statistics }
+            .onChange(of: model.upcoming.map(\.localIdentifier), initial: true) { _, _ in
+                CardImageCache.shared.preheat(model.upcoming)
+            }
             .onAppear { model.protectFavorites = protectFavorites }
             .onChange(of: protectFavorites) { _, value in model.protectFavorites = value }
-            .onChange(of: scenePhase) { _, phase in if phase == .active { model.reload() } }
+            .onChange(of: scenePhase) { _, phase in
+                if phase == .active { model.reload() }
+                if phase == .background { model.flushProgress() }
+            }
             .alert("Unable to delete", isPresented: Binding(get: { model.error != nil }, set: { if !$0 { model.error = nil } })) {
                 Button("OK") { model.error = nil }
             } message: { Text(model.error ?? "") }
@@ -86,6 +95,9 @@ struct ContentView: View {
                     Picker("Media", selection: $model.filter) {
                         ForEach(MediaFilter.allCases) { Text($0.title).tag($0) }
                     }
+                    Picker("Sort order", selection: $model.order) {
+                        ForEach(MediaOrder.allCases) { Text($0.title).tag($0) }
+                    }
                     Picker("Month", selection: $model.month) {
                         Text("All months").tag(nil as String?)
                         ForEach(model.months, id: \.self) { month in
@@ -102,6 +114,7 @@ struct ContentView: View {
                 Text("\(model.reviewedCount) / \(model.filtered.count)")
                 Spacer()
                 Text(model.filter.title)
+                Text(model.order.title)
                 if let month = model.month { Text(model.monthLabel(month)) }
             }.font(.caption).foregroundStyle(.secondary)
             if model.authorization == .limited {
@@ -110,82 +123,6 @@ struct ContentView: View {
         }
     }
 
-    private func swipeCard(_ asset: PHAsset) -> some View {
-        let id = asset.localIdentifier
-        let canDelete = readyID == id && !(model.protectFavorites && asset.isFavorite)
-        return ZStack(alignment: .top) {
-            RoundedRectangle(cornerRadius: 28).fill(.mint.opacity(0.12)).padding(7).offset(y: 8)
-            ZStack(alignment: .bottomLeading) {
-                AssetPreview(asset: asset, onReady: { ready in
-                    if model.remaining.first?.localIdentifier == id { readyID = ready ? id : nil }
-                })
-                .id(id)
-                LinearGradient(colors: [.clear, .black.opacity(0.8)], startPoint: .center, endPoint: .bottom)
-                    .allowsHitTesting(false)
-                VStack(alignment: .leading, spacing: 5) {
-                    HStack {
-                        Image(systemName: asset.mediaType == .video ? "video.fill" : "photo.fill")
-                        if asset.isFavorite { Image(systemName: "heart.fill").foregroundStyle(.pink) }
-                        Spacer()
-                        if asset.mediaType == .video {
-                            Text(Duration.seconds(asset.duration).formatted(.time(pattern: .minuteSecond)))
-                        }
-                    }
-                    if let date = asset.creationDate { Text(date, format: .dateTime.day().month().year()).font(.headline) }
-                    Text("\(asset.pixelWidth) × \(asset.pixelHeight)").font(.caption).foregroundStyle(.white.opacity(0.8))
-                }.padding(18).foregroundStyle(.white).allowsHitTesting(false)
-                if abs(offset) > 25 {
-                    Text(offset > 0 ? "KEEP" : (canDelete ? "DELETE" : "PROTECTED"))
-                        .font(.title2.bold()).foregroundStyle(offset > 0 ? .mint : .red)
-                        .padding(12).background(.black.opacity(0.7), in: RoundedRectangle(cornerRadius: 12))
-                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top).padding()
-                        .allowsHitTesting(false)
-                }
-            }
-            .clipShape(RoundedRectangle(cornerRadius: 28))
-            .overlay { RoundedRectangle(cornerRadius: 28).strokeBorder(.white.opacity(0.12)) }
-            .offset(x: offset).rotationEffect(.degrees(Double(offset / 22)))
-            .simultaneousGesture(DragGesture(minimumDistance: 18)
-                .onChanged { value in
-                    if abs(value.translation.width) > abs(value.translation.height) {
-                        offset = value.translation.width
-                    }
-                }
-                .onEnded { value in
-                    let horizontal = abs(value.translation.width) > abs(value.translation.height)
-                    if horizontal && value.translation.width > 90 { decide(asset, delete: false) }
-                    else if horizontal && value.translation.width < -90 && canDelete { decide(asset, delete: true) }
-                    withAnimation(.spring(response: 0.3, dampingFraction: 0.75)) { offset = 0 }
-                })
-        }.frame(maxHeight: .infinity)
-    }
-
-    private func decide(_ asset: PHAsset, delete: Bool) {
-        if delete && readyID != asset.localIdentifier { return }
-        UIImpactFeedbackGenerator(style: .medium).impactOccurred()
-        withAnimation(.easeInOut(duration: 0.2)) { model.decide(asset, delete: delete); offset = 0 }
-    }
-
-    private func controls(_ asset: PHAsset) -> some View {
-        HStack(spacing: 30) {
-            action("xmark", "Delete", color: .red) { decide(asset, delete: true) }
-                .disabled(readyID != asset.localIdentifier || (protectFavorites && asset.isFavorite))
-            action("arrow.uturn.backward", "Undo", color: .secondary) {
-                withAnimation { model.undo() }
-            }.disabled(model.decisions.isEmpty)
-            action("checkmark", "Keep", color: .mint) { decide(asset, delete: false) }
-        }
-    }
-
-    private func action(_ icon: String, _ label: LocalizedStringKey, color: Color, perform: @escaping () -> Void) -> some View {
-        Button(action: perform) {
-            VStack(spacing: 6) {
-                Image(systemName: icon).font(.title2.weight(.semibold)).frame(width: 58, height: 58)
-                    .foregroundStyle(color).background(color.opacity(0.13), in: Circle())
-                Text(label).font(.caption.weight(.medium)).foregroundStyle(.secondary)
-            }
-        }.buttonStyle(.plain).accessibilityLabel(Text(label))
-    }
     private var reviewButton: some View {
         Button {
             showReview = true
@@ -198,6 +135,26 @@ struct ContentView: View {
             }.font(.headline).padding(16).frame(maxWidth: .infinity)
         }.buttonStyle(.borderedProminent).disabled(model.pending.isEmpty)
     }
+    private var statistics: some View {
+        NavigationStack {
+            List {
+                Section("Library overview") {
+                    LabeledContent("Total media", value: model.assets.count.formatted())
+                    LabeledContent("Reviewed", value: (model.decisions.filter { decision in !decision.delete }.count + model.pending.count).formatted())
+                    LabeledContent("Marked for deletion", value: model.pending.count.formatted())
+                }
+                Section("Current filter") {
+                    ProgressView(value: Double(model.reviewedCount), total: Double(max(1, model.filtered.count)))
+                    LabeledContent("Reviewed", value: model.reviewedCount.formatted())
+                    LabeledContent("Remaining", value: model.remaining.count.formatted())
+                    Text(model.order.title)
+                }
+            }
+            .navigationTitle("Statistics")
+            .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { showStats = false } } }
+        }
+    }
+
     private var settings: some View {
         NavigationStack {
             Form {
@@ -211,6 +168,16 @@ struct ContentView: View {
                 Section("Safety") {
                     Toggle("Protect favorites", isOn: $protectFavorites)
                     Button("Reset review progress", role: .destructive) { reset = true }
+                }
+                Section("Developer") {
+                    LabeledContent("Developer", value: "Talha Ateş")
+                    Link(destination: URL(string: "https://github.com/2xytalha")!) {
+                        Label("GitHub", systemImage: "chevron.left.forwardslash.chevron.right")
+                    }
+                    Link(destination: URL(string: "https://talhaates.qd.je")!) {
+                        Label("Website", systemImage: "globe")
+                    }
+                    LabeledContent("Version", value: Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "0.2.0")
                 }
                 Section("Privacy") {
                     Text("No account, ads or analytics. Your media stays in your photo library. iCloud previews may download through Apple Photos.")

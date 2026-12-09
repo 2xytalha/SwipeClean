@@ -5,6 +5,7 @@ import AVKit
 struct AssetPreview: View {
     let asset: PHAsset
     var thumbnail = false
+    var cardMode = false
     var onReady: (Bool) -> Void = { _ in }
     @State private var image: UIImage?
     @State private var failed = false
@@ -66,13 +67,10 @@ struct AssetPreview: View {
         failed = false
         image = nil
         onReady(false)
-        let options = PHImageRequestOptions()
-        options.deliveryMode = .opportunistic
-        options.resizeMode = .fast
-        options.isNetworkAccessAllowed = true
+        let options = CardImageCache.options()
         let scale = thumbnail ? 2.0 : 3.0
-        let target = CGSize(width: max(120, size.width * scale), height: max(120, size.height * scale))
-        imageRequest = PHImageManager.default().requestImage(for: asset, targetSize: target,
+        let target = cardMode ? CardImageCache.target : CGSize(width: max(120, size.width * scale), height: max(120, size.height * scale))
+        imageRequest = (cardMode ? CardImageCache.shared.manager : PHImageManager.default()).requestImage(for: asset, targetSize: target,
                       contentMode: thumbnail ? .aspectFill : .aspectFit, options: options) { result, info in
             DispatchQueue.main.async {
                 guard generation == token, (info?[PHImageCancelledKey] as? Bool) != true else { return }
@@ -104,7 +102,7 @@ struct AssetPreview: View {
     }
     private func cancel() {
         generation = UUID()
-        if let imageRequest { PHImageManager.default().cancelImageRequest(imageRequest) }
+        if let imageRequest { (cardMode ? CardImageCache.shared.manager : PHImageManager.default()).cancelImageRequest(imageRequest) }
         if let videoRequest { PHImageManager.default().cancelImageRequest(videoRequest) }
         imageRequest = nil
         videoRequest = nil
