@@ -115,5 +115,5 @@ struct CompressionView: View {
 }
 enum CompressionError: LocalizedError {
     case unavailable
-    var errorDescription: String? { NSLocalizedString("Unable to prepare compressed copy", comment: "") }
+    var errorDescription: String? { AppLanguage.localized("Unable to prepare compressed copy") }
 }

@@ -147,3 +147,10 @@
 "Graphite" = "グラファイト";
 "Icon switching unavailable" = "アイコンを変更できません";
 "Undo the last decision. Double-tap the photo or use Full screen to zoom. Swipe down at normal zoom to close." = "直前の操作を取り消せます。写真をダブルタップするか全画面ボタンで拡大します。通常倍率で下にスワイプして閉じます。";
+
+"Amber" = "アンバー";
+"Rose" = "ローズ";
+"Emerald" = "エメラルド";
+"Ruby" = "ルビー";
+"Estimated lifetime cleanup" = "累計推定整理容量";
+"Storage is reclaimed after Recently Deleted is emptied." = "最近削除した項目を空にすると容量が解放されます。";

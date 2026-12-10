@@ -147,3 +147,10 @@
 "Graphite" = "Graphit";
 "Icon switching unavailable" = "Symbolwechsel nicht verfügbar";
 "Undo the last decision. Double-tap the photo or use Full screen to zoom. Swipe down at normal zoom to close." = "Mache die letzte Entscheidung rückgängig. Tippe doppelt auf das Foto oder nutze Vollbild zum Zoomen. Wische bei normaler Vergrößerung nach unten zum Schließen.";
+
+"Amber" = "Bernstein";
+"Rose" = "Rose";
+"Emerald" = "Smaragd";
+"Ruby" = "Rubin";
+"Estimated lifetime cleanup" = "Geschätzte gesamte Bereinigung";
+"Storage is reclaimed after Recently Deleted is emptied." = "Speicher wird nach Leeren von „Zuletzt gelöscht“ frei.";

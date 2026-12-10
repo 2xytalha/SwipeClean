@@ -159,3 +159,10 @@
 "Graphite" = "Grafit";
 "Icon switching unavailable" = "Simge değiştirme kullanılamıyor";
 "Undo the last decision. Double-tap the photo or use Full screen to zoom. Swipe down at normal zoom to close." = "Son kararı geri al. Yakınlaştırmak için fotoğrafa çift dokun veya Tam ekran düğmesini kullan. Normal yakınlaştırmada aşağı kaydırarak kapat.";
+
+"Amber" = "Kehribar";
+"Rose" = "Gül";
+"Emerald" = "Zümrüt";
+"Ruby" = "Yakut";
+"Estimated lifetime cleanup" = "Toplam tahmini alan kazancı";
+"Storage is reclaimed after Recently Deleted is emptied." = "Alan, Son Silinenler albümü boşaltıldığında geri kazanılır.";

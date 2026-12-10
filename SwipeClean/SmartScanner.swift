@@ -17,7 +17,16 @@ enum MediaSizing {
         if asset.mediaType == .video { return Int64(max(0, asset.duration) * max(125_000, pixels * 0.40)) }
         return Int64(pixels * 0.28)
     }
-    static func format(_ bytes: Int64) -> String { ByteCountFormatter.string(fromByteCount: bytes, countStyle: .file) }
+    static func format(_ bytes: Int64) -> String {
+        let code = UserDefaults.standard.string(forKey: "SwipeClean.language") ?? "system"
+        let locale = code == "system" ? Locale.autoupdatingCurrent : Locale(identifier: code)
+        let units = ["KB", "MB", "GB", "TB", "PB"]
+        var value = Double(bytes) / 1000
+        var index = 0
+        while abs(value) >= 1000 && index < units.count - 1 { value /= 1000; index += 1 }
+        if bytes != 0 && abs(bytes) < 1000 { return bytes.formatted(.number.locale(locale)) + " B" }
+        return value.formatted(.number.locale(locale).precision(.fractionLength(0...2))) + " " + units[index]
+    }
 }
 struct SmartResults {
     var similar = Set<String>()

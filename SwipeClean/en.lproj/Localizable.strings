@@ -159,3 +159,10 @@
 "Graphite" = "Graphite";
 "Icon switching unavailable" = "Icon switching unavailable";
 "Undo the last decision. Double-tap the photo or use Full screen to zoom. Swipe down at normal zoom to close." = "Undo the last decision. Double-tap the photo or use Full screen to zoom. Swipe down at normal zoom to close.";
+
+"Amber" = "Amber";
+"Rose" = "Rose";
+"Emerald" = "Emerald";
+"Ruby" = "Ruby";
+"Estimated lifetime cleanup" = "Estimated lifetime cleanup";
+"Storage is reclaimed after Recently Deleted is emptied." = "Storage is reclaimed after Recently Deleted is emptied.";

@@ -6,8 +6,8 @@ options:
 settings:
   base:
     SWIFT_VERSION: "5.0"
-    MARKETING_VERSION: "0.4.0"
-    CURRENT_PROJECT_VERSION: "5"
+    MARKETING_VERSION: "0.4.1"
+    CURRENT_PROJECT_VERSION: "6"
 targets:
   SwipeClean:
     type: application
@@ -19,7 +19,7 @@ targets:
         PRODUCT_BUNDLE_IDENTIFIER: com.talha.swipeclean
         TARGETED_DEVICE_FAMILY: "1"
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
-        ASSETCATALOG_COMPILER_ALTERNATE_APPICON_NAMES: "AppIconOcean AppIconLavender AppIconGraphite"
+        ASSETCATALOG_COMPILER_ALTERNATE_APPICON_NAMES: "AppIconOcean AppIconLavender AppIconGraphite AppIconAmber AppIconRose AppIconEmerald AppIconRuby"
         GENERATE_INFOPLIST_FILE: YES
         INFOPLIST_KEY_CFBundleDisplayName: SwipeClean
         INFOPLIST_KEY_NSPhotoLibraryUsageDescription: "SwipeClean needs access to review and delete only the photos and videos you choose. / Seçtiğiniz fotoğraf ve videoları incelemek ve silmek için galeri erişimi gerekir."

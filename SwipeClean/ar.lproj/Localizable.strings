@@ -147,3 +147,10 @@
 "Graphite" = "غرافيت";
 "Icon switching unavailable" = "تغيير الأيقونة غير متاح";
 "Undo the last decision. Double-tap the photo or use Full screen to zoom. Swipe down at normal zoom to close." = "تراجع عن القرار الأخير. اضغط مرتين على الصورة أو استخدم ملء الشاشة للتكبير. اسحب للأسفل عند العرض العادي للإغلاق.";
+
+"Amber" = "كهرماني";
+"Rose" = "وردي";
+"Emerald" = "زمردي";
+"Ruby" = "ياقوتي";
+"Estimated lifetime cleanup" = "إجمالي التنظيف التقديري";
+"Storage is reclaimed after Recently Deleted is emptied." = "تتحرر المساحة بعد إفراغ المحذوفة مؤخرًا.";

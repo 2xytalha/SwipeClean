@@ -3,7 +3,7 @@ import Photos
 import UIKit
 
 struct ContentView: View {
-    @StateObject private var model = LibraryModel()
+    @ObservedObject var model: LibraryModel
     @Environment(\.scenePhase) private var scenePhase
     @AppStorage("appearance") private var appearance = "system"
     @AppStorage("protectFavorites") private var protectFavorites = true
@@ -123,8 +123,9 @@ struct ContentView: View {
             VStack(alignment: .leading, spacing: 18) {
                 VStack(alignment: .leading, spacing: 8) {
                     Text("Library overview").font(.subheadline).foregroundStyle(.secondary)
-                    Text(MediaSizing.format(model.estimatedPendingBytes)).font(.largeTitle.bold()).foregroundStyle(Color.accentColor)
-                    Text("Estimated space in deletion list").font(.caption).foregroundStyle(.secondary)
+                    Text(MediaSizing.format(model.estimatedDeletedBytes)).font(.largeTitle.bold()).foregroundStyle(Color.accentColor)
+                    Text("Estimated lifetime cleanup").font(.subheadline.weight(.medium)).foregroundStyle(.secondary)
+                    Text("Storage is reclaimed after Recently Deleted is emptied.").font(.caption2).foregroundStyle(.secondary)
                     ProgressView(value: Double(model.totalReviewed), total: Double(max(1, model.assets.count)))
                     Text("\(model.assets.count) media items").font(.caption).foregroundStyle(.secondary)
                 }.padding(20).frame(maxWidth: .infinity, alignment: .leading).background(.thinMaterial, in: RoundedRectangle(cornerRadius: 26))
@@ -203,7 +204,7 @@ struct ContentView: View {
                 Text(model.filter.title)
                 if model.albumID != nil { Text("Albums") }
                 Text(model.order.title)
-                if let month = model.month { Text(model.monthLabel(month)) }
+                if let month = model.month { Text(model.monthLabel(month, locale: AppLanguage.locale(language))) }
             }.font(.caption2).foregroundStyle(.secondary).lineLimit(1).minimumScaleFactor(0.65)
             if model.authorization == .limited {
                 Text("Limited access — manage photo permissions in Settings.").font(.caption2).foregroundStyle(.secondary)
@@ -266,16 +267,33 @@ struct ContentView: View {
                     }
                 }
                 Section("App icon") {
-                    ForEach(IconTheme.allCases) { theme in
-                        Button { changeIcon(theme) } label: {
-                            HStack(spacing: 12) {
-                                Image("Preview" + theme.rawValue).resizable().scaledToFit().frame(width: 48, height: 48).clipShape(RoundedRectangle(cornerRadius: 11))
-                                Text(theme.title).foregroundStyle(.primary)
-                                Spacer()
-                                if iconTheme == theme.rawValue { Image(systemName: "checkmark.circle.fill").foregroundStyle(Color.accentColor) }
-                            }
-                        }.buttonStyle(.plain)
-                    }
+                    LazyVGrid(columns: Array(repeating: GridItem(.flexible(minimum: 0), spacing: 9), count: 4), spacing: 15) {
+                        ForEach(IconTheme.allCases) { theme in
+                            Button { changeIcon(theme) } label: {
+                                VStack(spacing: 6) {
+                                    Image("Preview" + theme.rawValue)
+                                        .resizable().scaledToFit()
+                                        .frame(maxWidth: .infinity)
+                                        .aspectRatio(1, contentMode: .fit)
+                                        .clipShape(RoundedRectangle(cornerRadius: 15, style: .continuous))
+                                        .overlay {
+                                            RoundedRectangle(cornerRadius: 15, style: .continuous)
+                                                .strokeBorder(iconTheme == theme.rawValue ? theme.accent : Color.primary.opacity(0.08), lineWidth: iconTheme == theme.rawValue ? 3 : 1)
+                                        }
+                                        .overlay(alignment: .topTrailing) {
+                                            if iconTheme == theme.rawValue {
+                                                Image(systemName: "checkmark.circle.fill").font(.system(size: 17, weight: .semibold))
+                                                    .foregroundStyle(.white, theme.accent)
+                                                    .padding(4)
+                                            }
+                                        }
+                                    Text(theme.title).font(.caption2.weight(.medium)).foregroundStyle(.primary)
+                                        .lineLimit(1).minimumScaleFactor(0.65)
+                                }.frame(maxWidth: .infinity)
+                            }.buttonStyle(.plain)
+                                .accessibilityAddTraits(iconTheme == theme.rawValue ? .isSelected : [])
+                        }
+                    }.padding(.vertical, 8)
                 }
                 Section("Swipe controls") {
                     Toggle("Autoplay videos", isOn: $autoplay)
@@ -296,7 +314,7 @@ struct ContentView: View {
                     Link(destination: URL(string: "https://talhaates.qd.je")!) {
                         Label("Website", systemImage: "globe")
                     }
-                    LabeledContent("Version", value: Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "0.4.0")
+                    LabeledContent("Version", value: Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "0.4.1")
                 }
                 Section("Privacy") {
                     Text("No account, ads or analytics. Your media stays in your photo library. iCloud previews may download through Apple Photos.")
@@ -310,7 +328,8 @@ struct ContentView: View {
             .alert("Operation failed", isPresented: Binding(get: { iconError != nil }, set: { if !$0 { iconError = nil } })) { Button("OK") { iconError = nil } } message: { Text(iconError ?? "") }
     }
     private func changeIcon(_ theme: IconTheme) {
-        guard UIApplication.shared.supportsAlternateIcons else { iconError = String(localized: "Icon switching unavailable"); return }
+        guard iconTheme != theme.rawValue else { return }
+        guard UIApplication.shared.supportsAlternateIcons else { iconError = AppLanguage.localized("Icon switching unavailable"); return }
         UIApplication.shared.setAlternateIconName(theme == .Pearl ? nil : "AppIcon" + theme.rawValue) { error in
             DispatchQueue.main.async { if let error { iconError = error.localizedDescription } else { iconTheme = theme.rawValue } }
         }

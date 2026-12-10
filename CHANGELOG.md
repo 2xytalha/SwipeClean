@@ -2,6 +2,14 @@
 
 All notable changes to SwipeClean are documented here. / SwipeClean sürüm değişiklikleri.
 
+## [0.4.1] — 2026-12-10
+
+- Six new languages: Spanish, Brazilian Portuguese, French, Hindi, Indonesian and Russian.
+- Rebuild navigation after language, appearance or icon changes without terminating the app or recreating the photo model.
+- Four-column icon picker with selection indicator and eight colorways.
+- Shared icon geometry and deterministic accent hue mapping for Ocean, Lavender, Amber, Rose, Emerald and Ruby.
+- Home now shows cumulative estimated confirmed cleanup instead of pending deletion size; numeric zero and localized number formatting.
+
 ## [0.4.0] — 2026-12-10
 
 - Compact swipe header and expanded media area; Settings moved into native tab bar.

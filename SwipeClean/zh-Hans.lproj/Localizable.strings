@@ -147,3 +147,10 @@
 "Graphite" = "石墨灰";
 "Icon switching unavailable" = "无法切换图标";
 "Undo the last decision. Double-tap the photo or use Full screen to zoom. Swipe down at normal zoom to close." = "撤销上次决定。双击照片或使用全屏按钮放大。在正常缩放时向下滑动关闭。";
+
+"Amber" = "琥珀";
+"Rose" = "玫瑰";
+"Emerald" = "翡翠";
+"Ruby" = "红宝石";
+"Estimated lifetime cleanup" = "累计预计清理空间";
+"Storage is reclaimed after Recently Deleted is emptied." = "清空最近删除相册后释放存储空间。";
