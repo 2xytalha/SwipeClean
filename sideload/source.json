@@ -19,6 +19,15 @@
       "category": "photo-video",
       "versions": [
         {
+          "version": "0.4.1",
+          "buildVersion": "6",
+          "date": "2026-12-10T01:56:01Z",
+          "localizedDescription": "12 languages, eight matching icon themes, refreshed settings and lifetime cleanup estimates.",
+          "downloadURL": "https://github.com/2xytalha/SwipeClean/releases/download/v0.4.1/SwipeClean-v0.4.1-unsigned.ipa",
+          "size": 7776320,
+          "minOSVersion": "17.0"
+        },
+        {
           "version": "0.4.0",
           "buildVersion": "5",
           "date": "2026-12-10T01:22:53Z",
