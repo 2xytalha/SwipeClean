@@ -37,5 +37,29 @@ jobs:
               gh release create "$tag" "$dest/SwipeClean-$tag-unsigned.ipa" --target "$commit" --title "$title" --notes-file "docs/releases/$tag.md" --latest="$latest"
             fi
           }
-          publish v0.1.0 72533b79b987aac9e061c602077da1ff89a8206a 48407968913 "SwipeClean v0.1.0 — Initial Release" false
-          publish v0.2.0 060c7f9c47a8a7a2b52b9511ddd5e71730f2f7f7 48416541595 "SwipeClean v0.2.0 — Performance & Usability" true
+          publish v0.3.0 167be6e4d17da3cd018193ad549dc03ddb5e918d 48433161930 "SwipeClean v0.3.0 — Smart Cleaning" true
+      - name: Update sideload source from published release metadata
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          gh release view v0.3.0 --json assets,publishedAt > /tmp/release.json
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+          p = Path("sideload/source.json")
+          source = json.loads(p.read_text())
+          release = json.loads(Path("/tmp/release.json").read_text())
+          asset = next(a for a in release["assets"] if a["name"] == "SwipeClean-v0.3.0-unsigned.ipa")
+          app = source["apps"][0]
+          app["versions"] = [{"version":"0.3.0","buildVersion":"3","date":release["publishedAt"],"localizedDescription":"Smart cleaning, four-way swipe gestures, onboarding, compression and cleanup history.","downloadURL":"https://github.com/2xytalha/SwipeClean/releases/download/v0.3.0/SwipeClean-v0.3.0-unsigned.ipa","size":asset["size"],"minOSVersion":"17.0"}] + [v for v in app["versions"] if v["version"] != "0.3.0"]
+          p.write_text(json.dumps(source, ensure_ascii=False, indent=2)+"\n")
+          PY
+          git config user.name "SwipeClean Release"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add sideload/source.json
+          if ! git diff --cached --quiet; then
+            git commit -m "Update sideload source for v0.3.0"
+            git push origin HEAD:main
+          fi
