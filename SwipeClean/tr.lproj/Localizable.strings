@@ -135,3 +135,18 @@
 "Copy saved" = "Kopya kaydedildi";
 "Prepare compressed copy" = "Sıkıştırılmış kopya hazırla";
 "Unable to prepare compressed copy" = "Sıkıştırılmış kopya hazırlanamadı";
+
+"Synced media" = "Eşzamanlanan medya";
+"Shared library" = "Paylaşılan arşiv";
+"Photo library" = "Fotoğraf arşivi";
+"Full screen" = "Tam ekran";
+"Home guide" = "Ana ekran rehberi";
+"Swipe guide" = "Kaydırma rehberi";
+"Use undo to reverse the last review decision. Tap the full-screen button or briefly hold the photo to zoom." = "Son kararı geri almak için geri al düğmesini kullan. Yakınlaştırmak için tam ekran düğmesine dokun veya fotoğrafa kısa süre basılı tut.";
+"Compress large files" = "Büyük dosyaları sıkıştır";
+"Compression is available only in Large files. Choose whether to keep the original or mark it for deletion after saving a copy." = "Sıkıştırma yalnızca Büyük dosyalar kategorisinde kullanılabilir. Kopyayı kaydettikten sonra orijinali saklamayı veya silinmek üzere işaretlemeyi seç.";
+"Compression creates a separate copy. Some metadata may not be preserved." = "Sıkıştırma ayrı bir kopya oluşturur. Bazı üst veriler korunmayabilir.";
+"Keep original" = "Orijinali sakla";
+"Favorite protection keeps this original safe." = "Favori koruması bu orijinali koruyor.";
+"The original will be marked for deletion only after the copy is saved. Confirm deletion in the review list." = "Orijinal yalnızca kopya kaydedildikten sonra silinmek üzere işaretlenecek. Silme işlemini inceleme listesinden onayla.";
+"The copy is not smaller than the original. The original will be kept." = "Kopya orijinalden küçük değil. Orijinal saklanacak.";

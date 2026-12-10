@@ -135,3 +135,18 @@
 "Copy saved" = "Copy saved";
 "Prepare compressed copy" = "Prepare compressed copy";
 "Unable to prepare compressed copy" = "Unable to prepare compressed copy";
+
+"Synced media" = "Synced media";
+"Shared library" = "Shared library";
+"Photo library" = "Photo library";
+"Full screen" = "Full screen";
+"Home guide" = "Home guide";
+"Swipe guide" = "Swipe guide";
+"Use undo to reverse the last review decision. Tap the full-screen button or briefly hold the photo to zoom." = "Use undo to reverse the last review decision. Tap the full-screen button or briefly hold the photo to zoom.";
+"Compress large files" = "Compress large files";
+"Compression is available only in Large files. Choose whether to keep the original or mark it for deletion after saving a copy." = "Compression is available only in Large files. Choose whether to keep the original or mark it for deletion after saving a copy.";
+"Compression creates a separate copy. Some metadata may not be preserved." = "Compression creates a separate copy. Some metadata may not be preserved.";
+"Keep original" = "Keep original";
+"Favorite protection keeps this original safe." = "Favorite protection keeps this original safe.";
+"The original will be marked for deletion only after the copy is saved. Confirm deletion in the review list." = "The original will be marked for deletion only after the copy is saved. Confirm deletion in the review list.";
+"The copy is not smaller than the original. The original will be kept." = "The copy is not smaller than the original. The original will be kept.";

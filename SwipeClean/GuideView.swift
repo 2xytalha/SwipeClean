@@ -10,14 +10,15 @@ struct GuideView: View {
             ("arrow.left.circle.fill", "Mark for deletion", "Swipe left or tap the cross. Nothing is deleted yet."),
             ("heart.fill", "Add to favorites", "Swipe up to favorite the current item without moving to the next photo."),
             ("heart.slash", "Remove from favorites", "Swipe down to remove the favorite. The photo stays on screen."),
-            ("arrow.uturn.backward", "Undo and preview", "Use undo to reverse the last review decision. Hold the photo for a full-screen preview. The compression button creates a smaller copy."),
+            ("arrow.uturn.backward", "Undo and preview", "Use undo to reverse the last review decision. Tap the full-screen button or briefly hold the photo to zoom."),
+            ("archivebox", "Compress large files", "Compression is available only in Large files. Choose whether to keep the original or mark it for deletion after saving a copy."),
             ("trash", "Review before deleting", "The review button opens your deletion list. Restore items or continue to the iOS confirmation.")
         ]
         return swipeOnly ? gestures : [
             ("sparkles", "Welcome to SwipeClean", "Make space for what matters."),
             ("square.grid.2x2", "Smart cleaning", "Choose a category on Home to open its own swipe queue. Similarity and blur suggestions are not automatic deletions."),
             ("chart.bar.xaxis", "Your statistics", "The Statistics tab shows review progress, deleted items and cleanup history.")
-        ] + gestures
+        ]
     }
     var body: some View {
         VStack(spacing: 18) {
@@ -40,6 +41,10 @@ struct GuideView: View {
                 if page == slides.count - 1 { finish() } else { withAnimation { page += 1 } }
             } label: { Text(page == slides.count - 1 ? "Get started" : "Continue").frame(maxWidth: .infinity).padding(12) }
                 .buttonStyle(.borderedProminent).padding()
-        }.interactiveDismissDisabled()
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(Color(uiColor: .systemBackground).ignoresSafeArea())
+        .presentationBackground(Color(uiColor: .systemBackground))
+        .interactiveDismissDisabled()
     }
 }

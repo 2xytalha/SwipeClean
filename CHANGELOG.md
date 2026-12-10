@@ -2,6 +2,15 @@
 
 All notable changes to SwipeClean are documented here. / SwipeClean sürüm değişiklikleri.
 
+## [0.3.1] — 2026-12-10
+
+- Separate opaque full-screen Home and Swipe tutorials; replay each from Settings.
+- Simplified media metadata: estimated size and available album names instead of dimensions or GPS coordinates.
+- Compression only in Large files, with an explicit keep-original choice and safe deletion review.
+- Faster long press and dedicated full-screen preview button.
+- Ignore redundant favorite gestures, including downward swipes on non-favorites.
+- Simplified swipe controls and a more compact deletion review button.
+
 ## [0.3.0] — 2026-12-10
 
 - Native Home, Swipe and Statistics tabs; category-specific queues and album browsing.

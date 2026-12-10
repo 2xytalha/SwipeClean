@@ -16,6 +16,7 @@ struct SwipeDeck: View {
     @State private var burst = false
     @State private var preview = false
     @State private var compress = false
+    @State private var sourceNames: [String] = []
 
     private enum Action {
         case keep, delete, favorite, unfavorite
@@ -32,7 +33,7 @@ struct SwipeDeck: View {
         if abs(offset.width) > abs(offset.height) {
             return (offset.width > 0) != reverse ? .keep : .delete
         }
-        return offset.height < 0 ? .favorite : .unfavorite
+        return offset.height < 0 ? (model.favorite(asset) ? nil : .favorite) : (model.favorite(asset) ? .unfavorite : nil)
     }
     private var intensity: CGFloat { effect != nil ? 1 : min(1, max(abs(offset.width),abs(offset.height))/100) }
     var body: some View {
@@ -50,8 +51,20 @@ struct SwipeDeck: View {
                             if asset.mediaType == .video { Text(Duration.seconds(asset.duration).formatted(.time(pattern: .minuteSecond))) }
                         }
                         if let date = asset.creationDate { Text(date, format: .dateTime.day().month().year()).font(.headline) }
-                        Text("\(asset.pixelWidth) × \(asset.pixelHeight) · ≈ \(MediaSizing.format(MediaSizing.estimate(asset)))").font(.caption)
-                        if let location = asset.location { Text(String(format: "%.4f, %.4f", location.coordinate.latitude, location.coordinate.longitude)).font(.caption2) }
+                        Text("≈ \(MediaSizing.format(MediaSizing.estimate(asset)))").font(.caption)
+                        if !sourceNames.isEmpty {
+                            Label(sourceNames.joined(separator: " · "), systemImage: "folder").font(.caption2).lineLimit(1)
+                        } else if asset.mediaSubtypes.contains(.photoScreenshot) {
+                            Label("Screenshots", systemImage: "iphone").font(.caption2)
+                        } else if asset.mediaSubtypes.contains(.videoScreenRecording) {
+                            Label("Screen recordings", systemImage: "record.circle").font(.caption2)
+                        } else if asset.sourceType.contains(.typeiTunesSynced) {
+                            Label("Synced media", systemImage: "arrow.triangle.2.circlepath").font(.caption2)
+                        } else if asset.sourceType.contains(.typeCloudShared) {
+                            Label("Shared library", systemImage: "person.2").font(.caption2)
+                        } else {
+                            Label("Photo library", systemImage: "photo.on.rectangle").font(.caption2)
+                        }
                     }.padding(16).foregroundStyle(.white).allowsHitTesting(false)
                     if let action = effect ?? direction {
                         ZStack {
@@ -68,14 +81,29 @@ struct SwipeDeck: View {
                                 .scaleEffect(reduceMotion ? 1 : max(0.25, intensity))
                         }.allowsHitTesting(false)
                     }
-                }.clipShape(RoundedRectangle(cornerRadius: 26))
+                }
+                    .overlay(alignment: .topTrailing) {
+                        HStack(spacing: 8) {
+                            if model.filter == .large {
+                                Button { compress = true } label: {
+                                    Image(systemName: "archivebox").font(.headline).frame(width: 44, height: 44).foregroundStyle(.white).cleanGlass()
+                                }.buttonStyle(.plain).accessibilityLabel("Compress").disabled(!ready || asset.mediaSubtypes.contains(.photoLive) || committing)
+                            }
+                            Button { perform(model.favorite(asset) ? .unfavorite : .favorite) } label: {
+                                Image(systemName: model.favorite(asset) ? "heart.fill" : "heart").font(.headline).frame(width: 44, height: 44).foregroundStyle(.pink).cleanGlass()
+                            }.buttonStyle(.plain).accessibilityLabel("Favorites").disabled(model.favoriteBusy || committing)
+                        }.padding(10)
+                    }
+                    .clipShape(RoundedRectangle(cornerRadius: 26))
                     .overlay { RoundedRectangle(cornerRadius: 26).strokeBorder(.white.opacity(0.12)) }
                     .offset(offset).rotationEffect(.degrees(reduceMotion ? 0 : Double(offset.width/28)))
                     .simultaneousGesture(DragGesture(minimumDistance: 18)
                         .onChanged { value in
                             guard !committing else { return }
                             let t = value.translation
-                            offset = abs(t.width) > abs(t.height) ? CGSize(width: t.width, height: t.height*0.12) : CGSize(width: 0, height: t.height*0.45)
+                            if abs(t.width) > abs(t.height) { offset = CGSize(width: t.width, height: t.height*0.12) }
+                            else if (t.height < 0 && !model.favorite(asset)) || (t.height > 0 && model.favorite(asset)) { offset = CGSize(width: 0, height: t.height*0.45) }
+                            else { offset = .zero }
                         }
                         .onEnded { value in
                             guard !committing else { return }
@@ -87,24 +115,37 @@ struct SwipeDeck: View {
                                 perform(t.height < 0 ? .favorite : .unfavorite)
                             } else { reset() }
                         })
-                    .onLongPressGesture(minimumDuration: 0.6) { if !committing { preview = true } }
+                    .onLongPressGesture(minimumDuration: 0.25) { if !committing { preview = true } }
             }.frame(maxHeight: .infinity)
-            HStack(spacing: 12) {
-                control("xmark", "Delete", .red) { perform(.delete) }.disabled(!canDelete)
+            HStack(spacing: 16) {
+                control("xmark", "Delete", .red, prominent: true) { perform(.delete) }.disabled(!canDelete)
                 control("arrow.uturn.backward", "Undo", .secondary) { model.undo() }.disabled(model.decisions.isEmpty)
-                control(model.favorite(asset) ? "heart.slash" : "heart", "Favorites", .pink) { perform(model.favorite(asset) ? .unfavorite : .favorite) }.disabled(model.favoriteBusy)
-                control("checkmark", "Keep", .mint) { perform(.keep) }
-                control("arrow.down.right.and.arrow.up.left", "Compress", .secondary) { compress = true }.disabled(!ready || asset.mediaSubtypes.contains(.photoLive))
-            }.disabled(committing)
+                control("arrow.up.left.and.arrow.down.right", "Full screen", .secondary) { preview = true }
+                control("checkmark", "Keep", .mint, prominent: true) { perform(.keep) }
+            }.frame(maxWidth: .infinity).disabled(committing)
         }
         .fullScreenCover(isPresented: $preview) { ZoomPreview(asset: asset) }
-        .sheet(isPresented: $compress) { CompressionView(asset: asset) { model.reload() } }
+        .sheet(isPresented: $compress) {
+            CompressionView(asset: asset, canRemoveOriginal: !(model.protectFavorites && model.favorite(asset))) { removeOriginal in
+                if removeOriginal { model.decide(asset, delete: true) }
+                model.reload()
+            }
+        }
+        .task(id: asset.localIdentifier) {
+            let albums = PHAssetCollection.fetchAssetCollectionsContaining(asset, with: .album, options: nil)
+            var names: [String] = []
+            albums.enumerateObjects { album, _, _ in
+                if let name = album.localizedTitle { names.append(name) }
+            }
+            sourceNames = Array(Set(names)).sorted()
+        }
     }
     private func reset() {
         withAnimation(reduceMotion ? nil : .spring(response: 0.27, dampingFraction: 0.82)) { offset = .zero; effect = nil; burst = false }
     }
     private func perform(_ action: Action) {
         guard !committing, action != .delete || canDelete else { reset(); return }
+        if (action == .favorite && model.favorite(asset)) || (action == .unfavorite && !model.favorite(asset)) { reset(); return }
         committing = true
         UIImpactFeedbackGenerator(style: .medium).impactOccurred()
         effect = action
@@ -119,16 +160,21 @@ struct SwipeDeck: View {
         } else {
             Task {
                 await model.changeFavorite(asset, to: action == .favorite)
+                guard model.favorite(asset) == (action == .favorite) else { reset(); committing = false; return }
                 withAnimation(.spring(response: 0.25, dampingFraction: 0.6)) { offset = .zero; burst = action == .favorite }
                 try? await Task.sleep(for: .milliseconds(reduceMotion ? 100 : 350))
                 reset(); committing = false
             }
         }
     }
-    private func control(_ icon: String, _ label: LocalizedStringKey, _ color: Color, perform: @escaping () -> Void) -> some View {
+    private func control(_ icon: String, _ label: LocalizedStringKey, _ color: Color, prominent: Bool = false, perform: @escaping () -> Void) -> some View {
         Button(action: perform) {
-            Image(systemName: icon).font(.title2.weight(.semibold)).frame(width: 48, height: 48)
-                .foregroundStyle(color).cleanGlass()
+            VStack(spacing: 4) {
+                Image(systemName: icon).font(.system(size: prominent ? 23 : 18, weight: .semibold))
+                    .frame(width: prominent ? 52 : 44, height: prominent ? 52 : 44)
+                    .foregroundStyle(color).cleanGlass()
+                Text(label).font(.caption2).foregroundStyle(.secondary).lineLimit(1)
+            }.frame(minWidth: 52)
         }.buttonStyle(.plain).accessibilityLabel(Text(label))
     }
 }

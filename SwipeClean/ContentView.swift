@@ -9,6 +9,7 @@ struct ContentView: View {
     @AppStorage("protectFavorites") private var protectFavorites = true
     @State private var showReview = false
     @State private var showSettings = false
+    @State private var requestedGuide: Bool?
     @State private var reset = false
     
 
@@ -71,9 +72,14 @@ struct ContentView: View {
             }
         }
         .sheet(isPresented: $showReview) { ReviewView(model: model) }
-        .sheet(isPresented: $showSettings) { settings }
+        .sheet(isPresented: $showSettings, onDismiss: {
+            if let requestedGuide {
+                self.requestedGuide = nil
+                if requestedGuide { swipeGuide = true } else { guide = true }
+            }
+        }) { settings }
         .fullScreenCover(isPresented: $guide) { GuideView(swipeOnly: false) { onboarded = true; guide = false } }
-        .sheet(isPresented: $swipeGuide) { GuideView(swipeOnly: true) { swipeGuided = true; swipeGuide = false } }
+        .fullScreenCover(isPresented: $swipeGuide) { GuideView(swipeOnly: true) { swipeGuided = true; swipeGuide = false } }
         .sheet(isPresented: $chooseMonth) {
             NavigationStack { List(model.months, id: \.self) { month in
                 Button(model.monthLabel(month)) { chooseMonth = false; open(.all, month: month) }
@@ -217,7 +223,7 @@ struct ContentView: View {
                 Text("Review \(model.pending.count) items")
                 Spacer()
                 Image(systemName: "chevron.right")
-            }.font(.headline).padding(16).frame(maxWidth: .infinity)
+            }.font(.subheadline.weight(.semibold)).padding(.horizontal, 12).padding(.vertical, 7).frame(maxWidth: .infinity)
         }.buttonStyle(.borderedProminent).disabled(model.pending.isEmpty)
     }
     private var statsList: some View {
@@ -263,7 +269,10 @@ struct ContentView: View {
                     Toggle("Reverse horizontal gestures", isOn: $reverse)
                     Text("Swipe distance").font(.caption)
                     Slider(value: $sensitivity, in: 60...140, step: 10)
-                    Button("Usage guide") { showSettings = false; DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { guide = true } }
+                    Menu("Usage guide") {
+                        Button("Home guide") { requestedGuide = false; showSettings = false }
+                        Button("Swipe guide") { requestedGuide = true; showSettings = false }
+                    }
                 }
                 Section("Safety") {
                     Toggle("Protect favorites", isOn: $protectFavorites)
@@ -277,7 +286,7 @@ struct ContentView: View {
                     Link(destination: URL(string: "https://talhaates.qd.je")!) {
                         Label("Website", systemImage: "globe")
                     }
-                    LabeledContent("Version", value: Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "0.3.0")
+                    LabeledContent("Version", value: Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "0.3.1")
                 }
                 Section("Privacy") {
                     Text("No account, ads or analytics. Your media stays in your photo library. iCloud previews may download through Apple Photos.")

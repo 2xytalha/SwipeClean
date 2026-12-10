@@ -5,7 +5,9 @@ import UIKit
 
 struct CompressionView: View {
     let asset: PHAsset
-    var onSaved: () -> Void
+    var canRemoveOriginal: Bool
+    var onSaved: (Bool) -> Void
+    @State private var keepOriginal = true
     @Environment(\.dismiss) private var dismiss
     @State private var quality = 1
     @State private var busy = false
@@ -18,7 +20,7 @@ struct CompressionView: View {
         NavigationStack {
             Form {
                 Section {
-                    Text("Compression creates a separate copy. The original is never deleted. Some metadata may not be preserved.").font(.footnote)
+                    Text("Compression creates a separate copy. Some metadata may not be preserved.").font(.footnote)
                     Picker("Quality", selection: $quality) {
                         Text("High").tag(0)
                         Text("Balanced").tag(1)
@@ -33,6 +35,10 @@ struct CompressionView: View {
                 if let output {
                     Section {
                         ShareLink(item: output) { Label("Preview or share copy", systemImage: "square.and.arrow.up") }
+                        Toggle("Keep original", isOn: $keepOriginal).disabled(busy || saved || !canRemoveOriginal || originalBytes == nil || originalBytes.map { resultBytes >= $0 } == true)
+                        if !canRemoveOriginal { Text("Favorite protection keeps this original safe.").font(.caption).foregroundStyle(.secondary) }
+                        if !keepOriginal { Text("The original will be marked for deletion only after the copy is saved. Confirm deletion in the review list.").font(.caption).foregroundStyle(.secondary) }
+                        if let originalBytes, resultBytes >= originalBytes { Text("The copy is not smaller than the original. The original will be kept.").font(.caption).foregroundStyle(.secondary) }
                         Button("Save compressed copy") { Task { await save(output) } }.disabled(busy || saved)
                         if saved { Text("Copy saved").foregroundStyle(.green) }
                     }
@@ -100,7 +106,10 @@ struct CompressionView: View {
                 if asset.mediaType == .video { PHAssetChangeRequest.creationRequestForAssetFromVideo(atFileURL: file) }
                 else { PHAssetChangeRequest.creationRequestForAssetFromImage(atFileURL: file) }
             }
-            saved = true; onSaved()
+            saved = true
+            let remove = !keepOriginal && canRemoveOriginal && (originalBytes.map { resultBytes < $0 } ?? false)
+            onSaved(remove)
+            dismiss()
         } catch { self.error = error.localizedDescription }
     }
 }
