@@ -8,7 +8,7 @@ Native iOS photo and video cleaner built with SwiftUI and PhotoKit.
 
 [![iOS](https://img.shields.io/badge/iOS-17%2B-000000?logo=apple&logoColor=white)](https://www.apple.com/ios/)
 [![SwiftUI](https://img.shields.io/badge/SwiftUI-Native-F05138?logo=swift&logoColor=white)](https://developer.apple.com/swiftui/)
-[![Version](https://img.shields.io/badge/version-0.2.0-00BFA6)](https://github.com/2xytalha/SwipeClean/releases)
+[![Version](https://img.shields.io/badge/version-0.4.1-00BFA6)](https://github.com/2xytalha/SwipeClean/releases)
 [![Build](https://github.com/2xytalha/SwipeClean/actions/workflows/build-ipa.yml/badge.svg)](https://github.com/2xytalha/SwipeClean/actions/workflows/build-ipa.yml)
 
 [Download](https://github.com/2xytalha/SwipeClean/releases) · [Changelog](CHANGELOG.md) · [Türkçe](README.tr.md)
@@ -27,6 +27,10 @@ No accounts, subscriptions, advertisements or analytics.
 | :--- | :--- |
 | ← Swipe left | Mark an item for deletion |
 | Swipe right → | Keep the item |
+| ↑ Swipe up | Add to favorites |
+| ↓ Swipe down | Remove from favorites |
+| Double-tap | Open full-screen preview |
+| Swipe down in full screen | Close at normal zoom |
 | ↶ Undo | Reverse the last decision |
 | Review | Inspect and restore marked items |
 | Delete | Confirm the selected items using the native iOS prompt |
@@ -44,8 +48,20 @@ Nothing is deleted merely by swiping. Deleted media goes to the **Recently Delet
 - Favorite photo protection, enabled by default.
 - Image caching and preloading for large libraries.
 - System, light and dark appearance.
-- English and Turkish localization.
+- 12 languages with in-app selection and Arabic right-to-left layout.
+- Smart cleaning categories: similar photos, possible duplicates, blurry photos, large files, screenshots and screen recordings.
+- Album and month browsing, cleanup history and cumulative estimated deleted size.
+- Large-file compression with quality options and a separate saved copy; original deletion remains optional and requires confirmation.
+- Eight matching icon and accent themes in a four-column picker: Pearl, Ocean, Lavender, Graphite, Amber, Rose, Emerald and Ruby.
+- Language and theme changes refresh the interface without terminating the app.
+- Replayable usage guide.
 - Haptic feedback and a final deletion review.
+
+## Languages
+
+Turkish, English, Simplified Chinese, Japanese, Arabic, German, Spanish, Brazilian Portuguese, French, Hindi, Indonesian and Russian.
+
+Smart scan results and storage savings are estimates, not guaranteed duplicates or measured free disk space. Cloud-only items may be skipped. Compression may not preserve all metadata. Alternate icons may depend on the signing method.
 
 ## Sideloading
 

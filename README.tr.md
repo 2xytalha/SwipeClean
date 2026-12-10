@@ -8,7 +8,7 @@ SwiftUI ve PhotoKit ile geliştirilen native iOS fotoğraf ve video temizleme uy
 
 [![iOS](https://img.shields.io/badge/iOS-17%2B-000000?logo=apple&logoColor=white)](https://www.apple.com/ios/)
 [![SwiftUI](https://img.shields.io/badge/SwiftUI-Native-F05138?logo=swift&logoColor=white)](https://developer.apple.com/swiftui/)
-[![Sürüm](https://img.shields.io/badge/sürüm-0.2.0-00BFA6)](https://github.com/2xytalha/SwipeClean/releases)
+[![Sürüm](https://img.shields.io/badge/sürüm-0.4.1-00BFA6)](https://github.com/2xytalha/SwipeClean/releases)
 
 [İndir](https://github.com/2xytalha/SwipeClean/releases) · [Sürüm notları](CHANGELOG.md) · [English](README.md)
 
@@ -26,6 +26,10 @@ iPhone galerindeki fotoğrafları ve videoları tek tek seçmek yerine sağa ve 
 | :--- | :--- |
 | ← Sola kaydır | Silinmek üzere işaretle |
 | Sağa kaydır → | Sakla |
+| ↑ Yukarı kaydır | Favorilere ekle |
+| ↓ Aşağı kaydır | Favorilerden çıkar |
+| Çift dokun | Tam ekran ön izleme |
+| Tam ekranda aşağı kaydır | Normal yakınlaştırmada kapat |
 | ↶ Geri al | Son kararı geri al |
 | İncele | Silinecek öğeleri kontrol et veya geri al |
 | Sil | iOS sistem onayından sonra seçilenleri sil |
@@ -43,8 +47,20 @@ Kaydırırken hiçbir öğe doğrudan silinmez. Silinen öğeler Fotoğraflar uy
 - Varsayılan olarak etkin favori koruması.
 - Büyük galeriler için görüntü önbelleği ve ön yükleme.
 - Açık, koyu ve sistem temaları.
-- Türkçe ve İngilizce dil desteği.
+- Uygulama içinden seçilebilen 12 dil ve Arapça sağdan sola arayüz.
+- Akıllı temizlik: benzer fotoğraflar, olası kopyalar, bulanık fotoğraflar, büyük dosyalar, ekran görüntüleri ve ekran kayıtları.
+- Albüm ve ay bazında inceleme, temizlik geçmişi ve toplam tahmini silinen dosya boyutu.
+- Büyük dosyalarda kalite seçenekli sıkıştırma ve ayrı kopya kaydetme; orijinali silmek isteğe bağlıdır ve onay gerektirir.
+- Dört sütunlu seçim ekranında sekiz uyumlu ikon ve renk teması: İnci, Okyanus, Lavanta, Grafit, Kehribar, Gül, Zümrüt ve Yakut.
+- Dil ve tema değişiminde uygulama kapatılmadan arayüz yenilenir.
+- Baştan tekrar oynatılabilen kullanım rehberi.
 - Titreşim geri bildirimi ve silme öncesi inceleme.
+
+## Desteklenen diller
+
+Türkçe, İngilizce, Basitleştirilmiş Çince, Japonca, Arapça, Almanca, İspanyolca, Brezilya Portekizcesi, Fransızca, Hintçe, Endonezce ve Rusça.
+
+Akıllı tarama sonuçları ve alan kazancı tahminidir; kesin kopya tespiti veya ölçülmüş boş disk alanı değildir. Yalnızca bulutta bulunan öğeler atlanabilir. Sıkıştırmada bazı üst veriler korunmayabilir. Alternatif ikon desteği imzalama yöntemine bağlı olabilir.
 
 ## Sideloading (Kurulum)
 
