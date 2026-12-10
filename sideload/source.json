@@ -19,6 +19,15 @@
       "category": "photo-video",
       "versions": [
         {
+          "version": "0.4.0",
+          "buildVersion": "5",
+          "date": "2026-12-10T01:22:53Z",
+          "localizedDescription": "Compact layout, six languages, alternate icons and improved preview gestures.",
+          "downloadURL": "https://github.com/2xytalha/SwipeClean/releases/download/v0.4.0/SwipeClean-v0.4.0-unsigned.ipa",
+          "size": 6489540,
+          "minOSVersion": "17.0"
+        },
+        {
           "version": "0.3.1",
           "buildVersion": "4",
           "date": "2026-12-10T00:53:29Z",
