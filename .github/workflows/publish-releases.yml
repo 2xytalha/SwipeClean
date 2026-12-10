@@ -17,53 +17,46 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
-      - name: Publish historical versions and attach their built IPAs
+      - name: Publish verified IPA and refresh sideload feed
         env:
           GH_TOKEN: ${{ github.token }}
+          VERSION: "0.3.1"
+          BUILD: "4"
+          RUN_ID: "48440164052"
+          BUILD_SHA: "03a67aec6c59be69bce777ac458ec06ca266472a"
         shell: bash
         run: |
           set -euo pipefail
-          publish() {
-            local tag="$1" commit="$2" run="$3" title="$4" latest="$5"
-            local dest="release-assets/$tag"
-            mkdir -p "$dest"
-            gh run download "$run" --name SwipeClean-unsigned --dir "$dest"
-            test -s "$dest/SwipeClean-unsigned.ipa"
-            unzip -tq "$dest/SwipeClean-unsigned.ipa"
-            mv "$dest/SwipeClean-unsigned.ipa" "$dest/SwipeClean-$tag-unsigned.ipa"
-            if gh release view "$tag" >/dev/null 2>&1; then
-              echo "Release $tag already exists; leaving it unchanged."
-            else
-              git tag "$tag" "$commit"
-              git push origin "refs/tags/$tag"
-              gh release create "$tag" "$dest/SwipeClean-$tag-unsigned.ipa" --verify-tag --title "$title" --notes-file "docs/releases/$tag.md" --latest="$latest"
-            fi
-          }
-          publish v0.3.0 167be6e4d17da3cd018193ad549dc03ddb5e918d 48433161930 "SwipeClean v0.3.0 — Smart Cleaning" true
-      - name: Update sideload source from published release metadata
-        env:
-          GH_TOKEN: ${{ github.token }}
-        shell: bash
-        run: |
-          set -euo pipefail
-          gh release view v0.3.0 --json assets,publishedAt > /tmp/release.json
+          tag="v$VERSION"
+          # Release commit differs from the built commit only in publishing metadata.
+          git fetch origin "$BUILD_SHA" --depth=1
+          git diff --exit-code "$BUILD_SHA" HEAD -- SwipeClean project.yml scripts .github/workflows/build-ipa.yml
+          test "$(gh run view "$RUN_ID" --json conclusion,headSha --jq '.conclusion + ":" + .headSha')" = "success:$BUILD_SHA"
+          mkdir -p release-assets
+          gh run download "$RUN_ID" --name SwipeClean-unsigned --dir release-assets
+          unzip -tq release-assets/SwipeClean-unsigned.ipa
+          asset="SwipeClean-$tag-unsigned.ipa"
+          mv release-assets/SwipeClean-unsigned.ipa "release-assets/$asset"
+          if ! gh release view "$tag" >/dev/null 2>&1; then
+            gh release create "$tag" "release-assets/$asset" --target "$GITHUB_SHA" --title "SwipeClean $tag — Bug Fixes & Improvements" --notes-file "docs/releases/$tag.md" --latest
+          fi
+          gh release view "$tag" --json assets,publishedAt > /tmp/release.json
           python3 - <<'PY'
-          import json
+          import json, os
           from pathlib import Path
+          v = os.environ["VERSION"]
           p = Path("sideload/source.json")
           source = json.loads(p.read_text())
           release = json.loads(Path("/tmp/release.json").read_text())
-          asset = next(a for a in release["assets"] if a["name"] == "SwipeClean-v0.3.0-unsigned.ipa")
+          asset = next(a for a in release["assets"] if a["name"].endswith(".ipa"))
           app = source["apps"][0]
-          app["versions"] = [{"version":"0.3.0","buildVersion":"3","date":release["publishedAt"],"localizedDescription":"Smart cleaning, four-way swipe gestures, onboarding, compression and cleanup history.","downloadURL":"https://github.com/2xytalha/SwipeClean/releases/download/v0.3.0/SwipeClean-v0.3.0-unsigned.ipa","size":asset["size"],"minOSVersion":"17.0"}] + [v for v in app["versions"] if v["version"] != "0.3.0"]
+          app["versions"] = [{"version":v,"buildVersion":os.environ["BUILD"],"date":release["publishedAt"],"localizedDescription":"Separate tutorials, cleaner swipe controls, full-screen preview and safer large-file compression.","downloadURL":"https://github.com/2xytalha/SwipeClean/releases/download/v"+v+"/"+asset["name"],"size":asset["size"],"minOSVersion":"17.0"}] + [item for item in app["versions"] if item["version"] != v]
           p.write_text(json.dumps(source, ensure_ascii=False, indent=2)+"\n")
           PY
           git config user.name "SwipeClean Release"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add sideload/source.json
           if ! git diff --cached --quiet; then
-            git commit -m "Update sideload source for v0.3.0"
+            git commit -m "Update sideload source for $tag"
             git push origin HEAD:main
           fi
