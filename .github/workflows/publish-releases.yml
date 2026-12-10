@@ -17,6 +17,8 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - name: Publish historical versions and attach their built IPAs
         env:
           GH_TOKEN: ${{ github.token }}
@@ -34,7 +36,9 @@ jobs:
             if gh release view "$tag" >/dev/null 2>&1; then
               echo "Release $tag already exists; leaving it unchanged."
             else
-              gh release create "$tag" "$dest/SwipeClean-$tag-unsigned.ipa" --target "$commit" --title "$title" --notes-file "docs/releases/$tag.md" --latest="$latest"
+              git tag "$tag" "$commit"
+              git push origin "refs/tags/$tag"
+              gh release create "$tag" "$dest/SwipeClean-$tag-unsigned.ipa" --verify-tag --title "$title" --notes-file "docs/releases/$tag.md" --latest="$latest"
             fi
           }
           publish v0.3.0 167be6e4d17da3cd018193ad549dc03ddb5e918d 48433161930 "SwipeClean v0.3.0 — Smart Cleaning" true
