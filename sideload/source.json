@@ -19,6 +19,15 @@
       "category": "photo-video",
       "versions": [
         {
+          "version": "0.3.1",
+          "buildVersion": "4",
+          "date": "2026-12-10T00:53:29Z",
+          "localizedDescription": "Separate tutorials, cleaner swipe controls, full-screen preview and safer large-file compression.",
+          "downloadURL": "https://github.com/2xytalha/SwipeClean/releases/download/v0.3.1/SwipeClean-v0.3.1-unsigned.ipa",
+          "size": 468561,
+          "minOSVersion": "17.0"
+        },
+        {
           "version": "0.3.0",
           "buildVersion": "3",
           "date": "2026-12-10T00:18:01Z",
