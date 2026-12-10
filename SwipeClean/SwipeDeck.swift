@@ -21,7 +21,7 @@ struct SwipeDeck: View {
     private enum Action {
         case keep, delete, favorite, unfavorite
         var color: Color {
-            switch self { case .keep: .mint; case .delete: .red; case .favorite: .pink; case .unfavorite: .gray }
+            switch self { case .keep: Color.accentColor; case .delete: .red; case .favorite: .pink; case .unfavorite: .gray }
         }
         var icon: String {
             switch self { case .keep: "checkmark"; case .delete: "xmark"; case .favorite: "heart.fill"; case .unfavorite: "heart.slash" }
@@ -39,7 +39,7 @@ struct SwipeDeck: View {
     var body: some View {
         VStack(spacing: 10) {
             ZStack {
-                RoundedRectangle(cornerRadius: 26).fill(.mint.opacity(0.10)).padding(6).offset(y: 6)
+                RoundedRectangle(cornerRadius: 26).fill(Color.accentColor.opacity(0.10)).padding(6).offset(y: 6)
                 ZStack(alignment: .bottomLeading) {
                     AssetPreview(asset: asset, cardMode: true, autoplay: autoplay, onReady: { ready = $0 })
                     LinearGradient(colors: [.clear, .black.opacity(0.8)], startPoint: .center, endPoint: .bottom).allowsHitTesting(false)
@@ -82,18 +82,6 @@ struct SwipeDeck: View {
                         }.allowsHitTesting(false)
                     }
                 }
-                    .overlay(alignment: .topTrailing) {
-                        HStack(spacing: 8) {
-                            if model.filter == .large {
-                                Button { compress = true } label: {
-                                    Image(systemName: "archivebox").font(.headline).frame(width: 44, height: 44).foregroundStyle(.white).cleanGlass()
-                                }.buttonStyle(.plain).accessibilityLabel("Compress").disabled(!ready || asset.mediaSubtypes.contains(.photoLive) || committing)
-                            }
-                            Button { perform(model.favorite(asset) ? .unfavorite : .favorite) } label: {
-                                Image(systemName: model.favorite(asset) ? "heart.fill" : "heart").font(.headline).frame(width: 44, height: 44).foregroundStyle(.pink).cleanGlass()
-                            }.buttonStyle(.plain).accessibilityLabel("Favorites").disabled(model.favoriteBusy || committing)
-                        }.padding(10)
-                    }
                     .clipShape(RoundedRectangle(cornerRadius: 26))
                     .overlay { RoundedRectangle(cornerRadius: 26).strokeBorder(.white.opacity(0.12)) }
                     .offset(offset).rotationEffect(.degrees(reduceMotion ? 0 : Double(offset.width/28)))
@@ -115,14 +103,17 @@ struct SwipeDeck: View {
                                 perform(t.height < 0 ? .favorite : .unfavorite)
                             } else { reset() }
                         })
-                    .onLongPressGesture(minimumDuration: 0.25) { if !committing { preview = true } }
+                    .simultaneousGesture(TapGesture(count: 2).onEnded { if !committing { preview = true } })
             }.frame(maxHeight: .infinity)
-            HStack(spacing: 16) {
+            HStack(spacing: 7) {
                 control("xmark", "Delete", .red, prominent: true) { perform(.delete) }.disabled(!canDelete)
                 control("arrow.uturn.backward", "Undo", .secondary) { model.undo() }.disabled(model.decisions.isEmpty)
+                if model.filter == .large {
+                    control("arrow.down.right.and.arrow.up.left", "Compress", .secondary) { compress = true }.disabled(!ready || asset.mediaSubtypes.contains(.photoLive))
+                }
                 control("arrow.up.left.and.arrow.down.right", "Full screen", .secondary) { preview = true }
-                control("checkmark", "Keep", .mint, prominent: true) { perform(.keep) }
-            }.frame(maxWidth: .infinity).disabled(committing)
+                control("checkmark", "Keep", Color.accentColor, prominent: true) { perform(.keep) }
+            }.frame(maxWidth: .infinity).environment(\.layoutDirection, .leftToRight).disabled(committing)
         }
         .fullScreenCover(isPresented: $preview) { ZoomPreview(asset: asset) }
         .sheet(isPresented: $compress) {
@@ -173,8 +164,8 @@ struct SwipeDeck: View {
                 Image(systemName: icon).font(.system(size: prominent ? 23 : 18, weight: .semibold))
                     .frame(width: prominent ? 52 : 44, height: prominent ? 52 : 44)
                     .foregroundStyle(color).cleanGlass()
-                Text(label).font(.caption2).foregroundStyle(.secondary).lineLimit(1)
-            }.frame(minWidth: 52)
+                Text(label).font(.caption2).foregroundStyle(.secondary).lineLimit(1).minimumScaleFactor(0.65)
+            }.frame(minWidth: 44, maxWidth: .infinity)
         }.buttonStyle(.plain).accessibilityLabel(Text(label))
     }
 }
@@ -183,13 +174,20 @@ struct ZoomPreview: View {
     @Environment(\.dismiss) private var dismiss
     @State private var scale = 1.0
     @GestureState private var zoom = 1.0
+    @State private var drag: CGFloat = 0
     var body: some View {
         ZStack(alignment: .topTrailing) {
             Color.black.ignoresSafeArea()
-            AssetPreview(asset: asset).scaleEffect(scale * zoom)
+            AssetPreview(asset: asset).scaleEffect(scale * zoom).offset(y: drag)
                 .gesture(MagnifyGesture().updating($zoom) { value, state, _ in state = value.magnification }
                     .onEnded { value in scale = min(5,max(1,scale*value.magnification)) })
                 .onTapGesture(count: 2) { withAnimation { scale = scale > 1 ? 1 : 2 } }
+                .simultaneousGesture(DragGesture(minimumDistance: 15).onChanged { value in
+                    if scale <= 1 && abs(value.translation.height) > abs(value.translation.width) { drag = max(0, value.translation.height) }
+                }.onEnded { value in
+                    if scale <= 1 && value.translation.height > 85 && abs(value.translation.height) > abs(value.translation.width) { dismiss() }
+                    else { withAnimation(.spring) { drag = 0 } }
+                })
             Button { dismiss() } label: { Image(systemName: "xmark.circle.fill").font(.largeTitle).foregroundStyle(.white) }.padding()
         }
     }

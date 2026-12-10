@@ -2,6 +2,15 @@
 
 All notable changes to SwipeClean are documented here. / SwipeClean sürüm değişiklikleri.
 
+## [0.4.0] — 2026-12-10
+
+- Compact swipe header and expanded media area; Settings moved into native tab bar.
+- Compression moved between Undo and Full screen, only in Large files; removed redundant favorite button.
+- Double-tap opens full-screen preview; swipe down at normal zoom to dismiss.
+- Single complete usage guide replay; first-use guides remain separate.
+- In-app language selection: Turkish, English, Simplified Chinese, Japanese, Arabic (RTL), German.
+- Pearl icon and matching alternate colorways, using the same artwork; accent follows chosen icon.
+
 ## [0.3.1] — 2026-12-10
 
 - Separate opaque full-screen Home and Swipe tutorials; replay each from Settings.

@@ -183,12 +183,13 @@ final class LibraryModel: ObservableObject {
         guard let y = c.year, let m = c.month else { return nil }
         return String(format: "%04d-%02d", y, m)
     }
-    func monthLabel(_ key: String) -> String {
+    func monthLabel(_ key: String, locale: Locale = .current) -> String {
         let parser = DateFormatter()
         parser.locale = Locale(identifier: "en_US_POSIX")
         parser.dateFormat = "yyyy-MM"
         guard let date = parser.date(from: key) else { return key }
         let display = DateFormatter()
+        display.locale = locale
         display.setLocalizedDateFormatFromTemplate("MMMM yyyy")
         return display.string(from: date)
     }

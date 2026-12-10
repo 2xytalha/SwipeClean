@@ -150,3 +150,12 @@
 "Favorite protection keeps this original safe." = "Favori koruması bu orijinali koruyor.";
 "The original will be marked for deletion only after the copy is saved. Confirm deletion in the review list." = "Orijinal yalnızca kopya kaydedildikten sonra silinmek üzere işaretlenecek. Silme işlemini inceleme listesinden onayla.";
 "The copy is not smaller than the original. The original will be kept." = "Kopya orijinalden küçük değil. Orijinal saklanacak.";
+
+"Language" = "Dil";
+"App icon" = "Uygulama simgesi";
+"Pearl" = "İnci";
+"Ocean" = "Okyanus";
+"Lavender" = "Lavanta";
+"Graphite" = "Grafit";
+"Icon switching unavailable" = "Simge değiştirme kullanılamıyor";
+"Undo the last decision. Double-tap the photo or use Full screen to zoom. Swipe down at normal zoom to close." = "Son kararı geri al. Yakınlaştırmak için fotoğrafa çift dokun veya Tam ekran düğmesini kullan. Normal yakınlaştırmada aşağı kaydırarak kapat.";

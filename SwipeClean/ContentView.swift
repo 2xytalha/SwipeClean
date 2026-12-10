@@ -9,7 +9,10 @@ struct ContentView: View {
     @AppStorage("protectFavorites") private var protectFavorites = true
     @State private var showReview = false
     @State private var showSettings = false
-    @State private var requestedGuide: Bool?
+    @State private var replayGuide = false
+    @AppStorage("SwipeClean.language") private var language = "system"
+    @AppStorage("SwipeClean.icon") private var iconTheme = "Pearl"
+    @State private var iconError: String?
     @State private var reset = false
     
 
@@ -28,7 +31,7 @@ struct ContentView: View {
         Group {
             if model.authorized {
                 TabView(selection: $tab) {
-                    NavigationStack { home.navigationTitle("SwipeClean").toolbar { settingsToolbar } }
+                    NavigationStack { home.navigationTitle("SwipeClean") }
                         .tabItem { Label("Home", systemImage: "house") }.tag(0)
                     NavigationStack {
                         VStack(spacing: 10) {
@@ -48,17 +51,17 @@ struct ContentView: View {
                             }
                             reviewButton
                         }.padding(.horizontal, 16).padding(.vertical, 8)
-                            .navigationTitle("Swipe").navigationBarTitleDisplayMode(.inline)
-                            .toolbar { settingsToolbar }
+                            .toolbar(.hidden, for: .navigationBar)
                     }.tabItem { Label("Swipe", systemImage: "rectangle.stack") }.tag(1)
-                    NavigationStack { statsList.navigationTitle("Statistics").toolbar { settingsToolbar } }
+                    NavigationStack { statsList.navigationTitle("Statistics") }
                         .tabItem { Label("Statistics", systemImage: "chart.bar.xaxis") }.tag(2)
+                    NavigationStack { settingsForm }.tabItem { Label("Settings", systemImage: "gearshape") }.tag(3)
                 }
             } else {
                 NavigationStack {
                     VStack(spacing: 18) {
                         Spacer()
-                        Image(systemName: "photo.on.rectangle.angled").font(.system(size: 64)).foregroundStyle(.mint)
+                        Image(systemName: "photo.on.rectangle.angled").font(.system(size: 64)).foregroundStyle(Color.accentColor)
                         Text("Make space for what matters.").font(.largeTitle.bold()).multilineTextAlignment(.center)
                         Text("Swipe left to mark, right to keep. Nothing is deleted until you confirm.").multilineTextAlignment(.center).foregroundStyle(.secondary)
                         Button {
@@ -72,17 +75,13 @@ struct ContentView: View {
             }
         }
         .sheet(isPresented: $showReview) { ReviewView(model: model) }
-        .sheet(isPresented: $showSettings, onDismiss: {
-            if let requestedGuide {
-                self.requestedGuide = nil
-                if requestedGuide { swipeGuide = true } else { guide = true }
-            }
-        }) { settings }
+        .sheet(isPresented: $showSettings) { NavigationStack { settingsForm.toolbar { Button("Done") { showSettings = false } } } }
+        .fullScreenCover(isPresented: $replayGuide) { GuideView(swipeOnly: false, completeGuide: true) { replayGuide = false; onboarded = true; swipeGuided = true } }
         .fullScreenCover(isPresented: $guide) { GuideView(swipeOnly: false) { onboarded = true; guide = false } }
         .fullScreenCover(isPresented: $swipeGuide) { GuideView(swipeOnly: true) { swipeGuided = true; swipeGuide = false } }
         .sheet(isPresented: $chooseMonth) {
             NavigationStack { List(model.months, id: \.self) { month in
-                Button(model.monthLabel(month)) { chooseMonth = false; open(.all, month: month) }
+                Button(model.monthLabel(month, locale: AppLanguage.locale(language))) { chooseMonth = false; open(.all, month: month) }
             }.navigationTitle("Month").toolbar { Button("Done") { chooseMonth = false } } }
         }
         .sheet(isPresented: $chooseAlbum) {
@@ -124,7 +123,7 @@ struct ContentView: View {
             VStack(alignment: .leading, spacing: 18) {
                 VStack(alignment: .leading, spacing: 8) {
                     Text("Library overview").font(.subheadline).foregroundStyle(.secondary)
-                    Text(MediaSizing.format(model.estimatedPendingBytes)).font(.largeTitle.bold()).foregroundStyle(.mint)
+                    Text(MediaSizing.format(model.estimatedPendingBytes)).font(.largeTitle.bold()).foregroundStyle(Color.accentColor)
                     Text("Estimated space in deletion list").font(.caption).foregroundStyle(.secondary)
                     ProgressView(value: Double(model.totalReviewed), total: Double(max(1, model.assets.count)))
                     Text("\(model.assets.count) media items").font(.caption).foregroundStyle(.secondary)
@@ -165,7 +164,7 @@ struct ContentView: View {
     private func tile(_ title: LocalizedStringKey, icon: String, detail: Text, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             VStack(alignment: .leading, spacing: 8) {
-                Image(systemName: icon).font(.title2).foregroundStyle(.mint)
+                Image(systemName: icon).font(.title2).foregroundStyle(Color.accentColor)
                 Text(title).font(.subheadline.weight(.semibold)).foregroundStyle(.primary)
                 detail.font(.caption).foregroundStyle(.secondary)
             }.frame(maxWidth: .infinity, minHeight: 88, alignment: .leading).padding(14)
@@ -174,11 +173,10 @@ struct ContentView: View {
     }
 
     private var dashboard: some View {
-        VStack(alignment: .leading, spacing: 9) {
+        VStack(alignment: .leading, spacing: 5) {
             HStack {
                 VStack(alignment: .leading, spacing: 3) {
-                    Text("YOUR LIBRARY").font(.caption.weight(.semibold)).tracking(2).foregroundStyle(.secondary)
-                    Text("\(model.remaining.count) left").font(.title.bold()).contentTransition(.numericText())
+                    Text("\(model.remaining.count) left").font(.title2.bold()).contentTransition(.numericText()).lineLimit(1).minimumScaleFactor(0.7)
                 }
                 Spacer()
                 Menu {
@@ -191,23 +189,22 @@ struct ContentView: View {
                     Picker("Month", selection: $model.month) {
                         Text("All months").tag(nil as String?)
                         ForEach(model.months, id: \.self) { month in
-                            Text(model.monthLabel(month)).tag(Optional(month))
+                            Text(model.monthLabel(month, locale: AppLanguage.locale(language))).tag(Optional(month))
                         }
                     }
                 } label: {
-                    Label("Filter", systemImage: "slider.horizontal.3").font(.subheadline.weight(.semibold))
-                        .padding(12).cleanGlass()
+                    Image(systemName: "slider.horizontal.3").font(.headline).frame(width: 44, height: 44).cleanGlass().accessibilityLabel("Filter")
                 }
             }
             ProgressView(value: Double(model.reviewedCount), total: Double(max(1, model.filtered.count)))
-            HStack {
+            HStack(spacing: 6) {
                 Text("\(model.reviewedCount) / \(model.filtered.count)")
                 Spacer()
                 Text(model.filter.title)
                 if model.albumID != nil { Text("Albums") }
                 Text(model.order.title)
                 if let month = model.month { Text(model.monthLabel(month)) }
-            }.font(.caption).foregroundStyle(.secondary)
+            }.font(.caption2).foregroundStyle(.secondary).lineLimit(1).minimumScaleFactor(0.65)
             if model.authorization == .limited {
                 Text("Limited access — manage photo permissions in Settings.").font(.caption2).foregroundStyle(.secondary)
             }
@@ -254,8 +251,7 @@ struct ContentView: View {
             }
     }
 
-    private var settings: some View {
-        NavigationStack {
+    private var settingsForm: some View {
             Form {
                 Section("Appearance") {
                     Picker("Theme", selection: $appearance) {
@@ -264,15 +260,29 @@ struct ContentView: View {
                         Text("Dark").tag("dark")
                     }
                 }
+                Section("Language") {
+                    Picker("Language", selection: $language) {
+                        ForEach(AppLanguage.options, id: \.code) { item in Text(verbatim: item.name).tag(item.code) }
+                    }
+                }
+                Section("App icon") {
+                    ForEach(IconTheme.allCases) { theme in
+                        Button { changeIcon(theme) } label: {
+                            HStack(spacing: 12) {
+                                Image("Preview" + theme.rawValue).resizable().scaledToFit().frame(width: 48, height: 48).clipShape(RoundedRectangle(cornerRadius: 11))
+                                Text(theme.title).foregroundStyle(.primary)
+                                Spacer()
+                                if iconTheme == theme.rawValue { Image(systemName: "checkmark.circle.fill").foregroundStyle(Color.accentColor) }
+                            }
+                        }.buttonStyle(.plain)
+                    }
+                }
                 Section("Swipe controls") {
                     Toggle("Autoplay videos", isOn: $autoplay)
                     Toggle("Reverse horizontal gestures", isOn: $reverse)
                     Text("Swipe distance").font(.caption)
                     Slider(value: $sensitivity, in: 60...140, step: 10)
-                    Menu("Usage guide") {
-                        Button("Home guide") { requestedGuide = false; showSettings = false }
-                        Button("Swipe guide") { requestedGuide = true; showSettings = false }
-                    }
+                    Button("Usage guide") { if showSettings { showSettings = false; DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { replayGuide = true } } else { replayGuide = true } }
                 }
                 Section("Safety") {
                     Toggle("Protect favorites", isOn: $protectFavorites)
@@ -286,7 +296,7 @@ struct ContentView: View {
                     Link(destination: URL(string: "https://talhaates.qd.je")!) {
                         Label("Website", systemImage: "globe")
                     }
-                    LabeledContent("Version", value: Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "0.3.1")
+                    LabeledContent("Version", value: Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "0.4.0")
                 }
                 Section("Privacy") {
                     Text("No account, ads or analytics. Your media stays in your photo library. iCloud previews may download through Apple Photos.")
@@ -294,10 +304,15 @@ struct ContentView: View {
                 }
             }
             .navigationTitle("Settings")
-            .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { showSettings = false } } }
             .confirmationDialog("Reset all review decisions?", isPresented: $reset, titleVisibility: .visible) {
                 Button("Reset", role: .destructive) { model.clearProgress() }
             } message: { Text("This will not delete any photos or videos.") }
+            .alert("Operation failed", isPresented: Binding(get: { iconError != nil }, set: { if !$0 { iconError = nil } })) { Button("OK") { iconError = nil } } message: { Text(iconError ?? "") }
+    }
+    private func changeIcon(_ theme: IconTheme) {
+        guard UIApplication.shared.supportsAlternateIcons else { iconError = String(localized: "Icon switching unavailable"); return }
+        UIApplication.shared.setAlternateIconName(theme == .Pearl ? nil : "AppIcon" + theme.rawValue) { error in
+            DispatchQueue.main.async { if let error { iconError = error.localizedDescription } else { iconTheme = theme.rawValue } }
         }
     }
 }
