@@ -4,9 +4,9 @@
   "sourceURL": "https://raw.githubusercontent.com/2xytalha/SwipeClean/main/sideload/source.json",
   "subtitle": "A cleaner photo library, one swipe at a time.",
   "description": "Official SwipeClean releases by Talha Ateş.",
-  "iconURL": "https://raw.githubusercontent.com/2xytalha/SwipeClean/main/sideload/icon.png",
+  "iconURL": "https://raw.githubusercontent.com/2xytalha/SwipeClean/main/sideload/icon-v0.4.jpg",
   "website": "https://talhaates.qd.je",
-  "tintColor": "#00BFA6",
+  "tintColor": "#008F7A",
   "apps": [
     {
       "name": "SwipeClean",
@@ -14,8 +14,8 @@
       "developerName": "Talha Ateş",
       "subtitle": "Swipe to clean your photo library.",
       "localizedDescription": "Review photos and videos, swipe to keep or mark for deletion, and confirm your selection with iOS. No ads, accounts or analytics.",
-      "iconURL": "https://raw.githubusercontent.com/2xytalha/SwipeClean/main/sideload/icon.png",
-      "tintColor": "#00BFA6",
+      "iconURL": "https://raw.githubusercontent.com/2xytalha/SwipeClean/main/sideload/icon-v0.4.jpg",
+      "tintColor": "#008F7A",
       "category": "photo-video",
       "versions": [
         {
