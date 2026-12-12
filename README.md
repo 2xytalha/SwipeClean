@@ -1,6 +1,6 @@
 <div align="center">
 
-# SwipeClean
+<img src="docs/assets/banner.svg" alt="SwipeClean" width="100%">
 
 **A cleaner photo library, one swipe at a time.**
 
@@ -8,10 +8,10 @@ Native iOS photo and video cleaner built with SwiftUI and PhotoKit.
 
 [![iOS](https://img.shields.io/badge/iOS-17%2B-000000?logo=apple&logoColor=white)](https://www.apple.com/ios/)
 [![SwiftUI](https://img.shields.io/badge/SwiftUI-Native-F05138?logo=swift&logoColor=white)](https://developer.apple.com/swiftui/)
-[![Version](https://img.shields.io/badge/version-0.4.1-00BFA6)](https://github.com/2xytalha/SwipeClean/releases)
+[![Version](https://img.shields.io/github/v/release/2xytalha/SwipeClean?color=008f7a&label=release)](https://github.com/2xytalha/SwipeClean/releases)
 [![Build](https://github.com/2xytalha/SwipeClean/actions/workflows/build-ipa.yml/badge.svg)](https://github.com/2xytalha/SwipeClean/actions/workflows/build-ipa.yml)
 
-[Download](https://github.com/2xytalha/SwipeClean/releases) · [Changelog](CHANGELOG.md) · [Türkçe](README.tr.md)
+[**Download IPA**](https://github.com/2xytalha/SwipeClean/releases/latest) · [Changelog](CHANGELOG.md) · [Türkçe](README.tr.md)
 
 </div>
 
@@ -19,7 +19,11 @@ Native iOS photo and video cleaner built with SwiftUI and PhotoKit.
 
 SwipeClean helps you review your iPhone photo library without the hassle of selecting every unwanted item individually. Swipe through photos and videos, keep the memories you love, and review unwanted media before deleting it.
 
-No accounts, subscriptions, advertisements or analytics.
+**Free to use, without accounts, subscriptions, advertisements or analytics.**
+
+| 4 swipe directions | 8 icon themes | 12 languages |
+| :---: | :---: | :---: |
+| Keep, delete & manage favorites | Match your icon and accent | Switch inside the app |
 
 ## How it works
 
@@ -39,27 +43,28 @@ Nothing is deleted merely by swiping. Deleted media goes to the **Recently Delet
 
 ## Features
 
-- Native SwiftUI interface with Liquid Glass controls on iOS 26 and later.
-- Photo and video previews with video playback.
-- Filters for photos, videos, screenshots and months.
-- Newest first, oldest first and random review order.
-- Review progress saved locally between sessions.
-- Gallery statistics and progress overview.
-- Favorite photo protection, enabled by default.
-- Image caching and preloading for large libraries.
-- System, light and dark appearance.
-- 12 languages with in-app selection and Arabic right-to-left layout.
-- Smart cleaning categories: similar photos, possible duplicates, blurry photos, large files, screenshots and screen recordings.
-- Album and month browsing, cleanup history and cumulative estimated deleted size.
-- Large-file compression with quality options and a separate saved copy; original deletion remains optional and requires confirmation.
-- Eight matching icon and accent themes in a four-column picker: Pearl, Ocean, Lavender, Graphite, Amber, Rose, Emerald and Ruby.
-- Language and theme changes refresh the interface without terminating the app.
-- Replayable usage guide.
-- Haptic feedback and a final deletion review.
+| | |
+| :--- | :--- |
+| **Swipe & review** <br> Four directions, undo, photo and video playback, full-screen preview, haptics and a final deletion review. | **Smart cleaning** <br> Similar photos, possible duplicates, blurry photos, large files, screenshots and screen recordings. |
+| **Your library, your way** <br> Albums, months, media filters, newest/oldest/random order and saved review progress. | **Storage insights** <br> Cleanup history, gallery statistics, estimated cumulative deleted size and large-file compression. |
+| **Made for iPhone** <br> Native SwiftUI, Liquid Glass on iOS 26+, image preloading, system/light/dark appearance. | **Make it yours** <br> Eight matching icon and accent themes, 12 languages, Arabic RTL and a replayable guide. |
+
+Favorites are protected by default. Compression saves a separate copy and never deletes an original without confirmation.
+
+### Eight color themes
+
+`Pearl` · `Ocean` · `Lavender` · `Graphite` · `Amber` · `Rose` · `Emerald` · `Ruby`
+
+Language and theme changes refresh the interface without terminating the app.
 
 ## Languages
 
-Turkish, English, Simplified Chinese, Japanese, Arabic, German, Spanish, Brazilian Portuguese, French, Hindi, Indonesian and Russian.
+| | | |
+| :--- | :--- | :--- |
+| 🇹🇷 Türkçe | 🇬🇧 English | 🇨🇳 简体中文 |
+| 🇯🇵 日本語 | 🇸🇦 العربية | 🇩🇪 Deutsch |
+| 🇪🇸 Español | 🇧🇷 Português (Brasil) | 🇫🇷 Français |
+| 🇮🇳 हिन्दी | 🇮🇩 Bahasa Indonesia | 🇷🇺 Русский |
 
 Smart scan results and storage savings are estimates, not guaranteed duplicates or measured free disk space. Cloud-only items may be skipped. Compression may not preserve all metadata. Alternate icons may depend on the signing method.
 

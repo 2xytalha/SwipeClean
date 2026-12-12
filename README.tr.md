@@ -1,6 +1,6 @@
 <div align="center">
 
-# SwipeClean
+<img src="docs/assets/banner-tr.svg" alt="SwipeClean" width="100%">
 
 **Galerini her kaydırmada biraz daha temizle.**
 
@@ -8,9 +8,9 @@ SwiftUI ve PhotoKit ile geliştirilen native iOS fotoğraf ve video temizleme uy
 
 [![iOS](https://img.shields.io/badge/iOS-17%2B-000000?logo=apple&logoColor=white)](https://www.apple.com/ios/)
 [![SwiftUI](https://img.shields.io/badge/SwiftUI-Native-F05138?logo=swift&logoColor=white)](https://developer.apple.com/swiftui/)
-[![Sürüm](https://img.shields.io/badge/sürüm-0.4.1-00BFA6)](https://github.com/2xytalha/SwipeClean/releases)
+[![Sürüm](https://img.shields.io/github/v/release/2xytalha/SwipeClean?color=008f7a&label=release)](https://github.com/2xytalha/SwipeClean/releases)
 
-[İndir](https://github.com/2xytalha/SwipeClean/releases) · [Sürüm notları](CHANGELOG.md) · [English](README.md)
+[**IPA İndir**](https://github.com/2xytalha/SwipeClean/releases/latest) · [Sürüm notları](CHANGELOG.md) · [English](README.md)
 
 </div>
 
@@ -18,7 +18,11 @@ SwiftUI ve PhotoKit ile geliştirilen native iOS fotoğraf ve video temizleme uy
 
 iPhone galerindeki fotoğrafları ve videoları tek tek seçmek yerine sağa ve sola kaydırarak incele. Saklamak istediğin anıları koru, gereksiz öğeleri işaretle ve son olarak topluca sil.
 
-Üyelik, abonelik, reklam veya analiz sistemi yoktur.
+**Ücretsiz. Üyelik, abonelik, reklam veya analiz sistemi yok.**
+
+| 4 kaydırma yönü | 8 ikon teması | 12 dil |
+| :---: | :---: | :---: |
+| Sakla, sil ve favorileri yönet | İkon ve vurgu rengi uyumu | Uygulama içinden değiştir |
 
 ## Nasıl kullanılır?
 
@@ -38,27 +42,28 @@ Kaydırırken hiçbir öğe doğrudan silinmez. Silinen öğeler Fotoğraflar uy
 
 ## Özellikler
 
-- Native SwiftUI arayüzü, iOS 26 ve üzerinde Liquid Glass kontrolleri.
-- Fotoğraf ve video ön izlemesi, video oynatma.
-- Fotoğraf, video, ekran görüntüsü ve ay filtreleri.
-- En yeni, en eski ve rastgele sıralama.
-- Temizleme ilerlemesini kaydetme ve kaldığın yerden devam etme.
-- Galeri istatistikleri ve ilerleme takibi.
-- Varsayılan olarak etkin favori koruması.
-- Büyük galeriler için görüntü önbelleği ve ön yükleme.
-- Açık, koyu ve sistem temaları.
-- Uygulama içinden seçilebilen 12 dil ve Arapça sağdan sola arayüz.
-- Akıllı temizlik: benzer fotoğraflar, olası kopyalar, bulanık fotoğraflar, büyük dosyalar, ekran görüntüleri ve ekran kayıtları.
-- Albüm ve ay bazında inceleme, temizlik geçmişi ve toplam tahmini silinen dosya boyutu.
-- Büyük dosyalarda kalite seçenekli sıkıştırma ve ayrı kopya kaydetme; orijinali silmek isteğe bağlıdır ve onay gerektirir.
-- Dört sütunlu seçim ekranında sekiz uyumlu ikon ve renk teması: İnci, Okyanus, Lavanta, Grafit, Kehribar, Gül, Zümrüt ve Yakut.
-- Dil ve tema değişiminde uygulama kapatılmadan arayüz yenilenir.
-- Baştan tekrar oynatılabilen kullanım rehberi.
-- Titreşim geri bildirimi ve silme öncesi inceleme.
+| | |
+| :--- | :--- |
+| **Kaydır ve incele** <br> Dört yönlü kaydırma, geri alma, fotoğraf/video ön izlemesi, tam ekran, titreşim ve silme öncesi inceleme. | **Akıllı temizlik** <br> Benzer, olası kopya, bulanık fotoğraflar, büyük dosyalar, ekran görüntüleri ve kayıtları. |
+| **Galerini düzenle** <br> Albüm, ay ve medya filtreleri, en yeni/en eski/rastgele sıralama, kayıtlı inceleme ilerlemesi. | **Depolama bilgileri** <br> Temizlik geçmişi, galeri istatistikleri, toplam tahmini silinen boyut ve büyük dosya sıkıştırma. |
+| **iPhone için geliştirildi** <br> Native SwiftUI, iOS 26+ Liquid Glass, ön yükleme, sistem/açık/koyu görünüm. | **Kişiselleştir** <br> Sekiz uyumlu ikon ve renk teması, 12 dil, Arapça RTL ve tekrar oynatılabilen kullanım rehberi. |
+
+Favori koruması varsayılan olarak açıktır. Sıkıştırma ayrı bir kopya kaydeder; orijinal onaysız silinmez.
+
+### Sekiz renk teması
+
+`İnci` · `Okyanus` · `Lavanta` · `Grafit` · `Kehribar` · `Gül` · `Zümrüt` · `Yakut`
+
+Dil ve tema değişimlerinde uygulama kapatılmadan arayüz yenilenir.
 
 ## Desteklenen diller
 
-Türkçe, İngilizce, Basitleştirilmiş Çince, Japonca, Arapça, Almanca, İspanyolca, Brezilya Portekizcesi, Fransızca, Hintçe, Endonezce ve Rusça.
+| | | |
+| :--- | :--- | :--- |
+| 🇹🇷 Türkçe | 🇬🇧 English | 🇨🇳 简体中文 |
+| 🇯🇵 日本語 | 🇸🇦 العربية | 🇩🇪 Deutsch |
+| 🇪🇸 Español | 🇧🇷 Português (Brasil) | 🇫🇷 Français |
+| 🇮🇳 हिन्दी | 🇮🇩 Bahasa Indonesia | 🇷🇺 Русский |
 
 Akıllı tarama sonuçları ve alan kazancı tahminidir; kesin kopya tespiti veya ölçülmüş boş disk alanı değildir. Yalnızca bulutta bulunan öğeler atlanabilir. Sıkıştırmada bazı üst veriler korunmayabilir. Alternatif ikon desteği imzalama yöntemine bağlı olabilir.
 
