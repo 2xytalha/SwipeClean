@@ -74,11 +74,15 @@ SwipeClean is available for iPhone running iOS 17 or later. You can sideload it 
 
 ### Add the source (recommended)
 
-Add the SwipeClean source in AltStore Classic or SideStore to browse the app and receive updates when new versions are added to the source:
+In AltStore Classic or SideStore, open **Sources → +** and add the shared **2xytalha** source URL. Browse SwipeClean, Nurturia and future registered apps in one place; newly published IPA releases are added automatically to the catalog.
 
 ```text
-https://raw.githubusercontent.com/2xytalha/SwipeClean/main/sideload/source.json
+https://raw.githubusercontent.com/2xytalha/my-webpage/main/sideload/source.json
 ```
+
+[Shared source file](https://raw.githubusercontent.com/2xytalha/my-webpage/main/sideload/source.json) · [Catalog information](https://github.com/2xytalha/my-webpage/tree/main/sideload)
+
+If you already added the old SwipeClean-only source, you can remove that source when switching; there is no need to uninstall the app. This source is for AltStore Classic and SideStore, not AltStore PAL.
 
 ### Install the IPA manually
 
