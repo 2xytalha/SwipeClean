@@ -73,11 +73,15 @@ SwipeClean, iOS 17 ve üzeri iPhone'larda [AltStore Classic](https://altstore.io
 
 ### Kaynağı ekle (önerilen)
 
-Uygulamayı görüntülemek ve yeni sürümler kaynağa eklendiğinde güncellemeleri almak için aşağıdaki adresi AltStore Classic veya SideStore'a kaynak olarak ekle:
+AltStore Classic veya SideStore içinde **Sources / Kaynaklar → +** bölümüne aşağıdaki ortak **2xytalha** kaynak adresini ekle. SwipeClean, Nurturia ve ileride kataloğa eklenecek uygulamalar tek yerde görünür; yayınlanan yeni IPA sürümleri katalogda otomatik güncellenir.
 
 ```text
-https://raw.githubusercontent.com/2xytalha/SwipeClean/main/sideload/source.json
+https://raw.githubusercontent.com/2xytalha/my-webpage/main/sideload/source.json
 ```
+
+[Ortak kaynak dosyası](https://raw.githubusercontent.com/2xytalha/my-webpage/main/sideload/source.json) · [Katalog bilgileri](https://github.com/2xytalha/my-webpage/tree/main/sideload)
+
+Daha önce yalnızca SwipeClean kaynağını eklediysen, yeni ortak kaynağa geçerken eski kaynağı kaldırabilirsin; uygulamayı silmen gerekmez. Bu kaynak AltStore PAL için değildir.
 
 ### IPA dosyasını manuel kur
 
