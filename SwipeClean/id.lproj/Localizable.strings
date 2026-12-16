@@ -50,6 +50,8 @@
 "Restore to review" = "Pulihkan ke tinjauan";
 "Newest first" = "Terbaru dahulu";
 "Oldest first" = "Terlama dahulu";
+"iCloud loading warning" = "Peringatan pemuatan iCloud";
+"Older photos and videos may be stored only in iCloud. Loading them on demand in this order can cause delays or stuttering, even on a fast internet connection." = "Foto dan video lama mungkin hanya tersimpan di iCloud. Memuatnya saat diperlukan dalam urutan ini dapat menyebabkan penundaan atau tersendat, bahkan dengan koneksi internet yang cepat.";
 "Random order" = "Urutan acak";
 "Sort order" = "Urutan";
 "Statistics" = "Statistik";

@@ -55,6 +55,8 @@
 
 "Newest first" = "En yeniden başla";
 "Oldest first" = "En eskiden başla";
+"iCloud loading warning" = "iCloud yükleme uyarısı";
+"Older photos and videos may be stored only in iCloud. Loading them on demand in this order can cause delays or stuttering, even on a fast internet connection." = "Eski fotoğraf ve videolar yalnızca iCloud’da bulunuyor olabilir. Bu sıralamada iCloud’dan anlık yükleme nedeniyle hızlı bir internet bağlantısında bile gecikme ve takılmalar yaşanabilir.";
 "Random order" = "Rastgele";
 "Sort order" = "Sıralama";
 "Statistics" = "İstatistikler";

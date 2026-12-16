@@ -6,6 +6,61 @@ struct MediaFilterSheet: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.locale) private var locale
     @Environment(\.dynamicTypeSize) private var dynamicType
+    @State private var showCloudWarning = false
+    private let cloudWarningTitle: LocalizedStringKey = "iCloud loading warning"
+    private let cloudWarningMessage: LocalizedStringKey = "Older photos and videos may be stored only in iCloud. Loading them on demand in this order can cause delays or stuttering, even on a fast internet connection."
+
+    private var orderMenu: some View {
+        Menu {
+            Picker("Sort order", selection: $model.order) {
+                ForEach(MediaOrder.allCases) { order in
+                    if order == .oldest {
+                        Label(order.title, systemImage: "exclamationmark.triangle.fill").tag(order)
+                    } else {
+                        Text(order.title).tag(order)
+                    }
+                }
+            }
+        } label: {
+            HStack(spacing: 8) {
+                Text("Sort order").foregroundStyle(.primary)
+                Spacer(minLength: 8)
+                HStack(spacing: 5) {
+                    if model.order == .oldest {
+                        Image(systemName: "exclamationmark.triangle.fill")
+                            .foregroundStyle(.orange)
+                            .accessibilityHidden(true)
+                    }
+                    Text(model.order.title)
+                    Image(systemName: "chevron.up.chevron.down")
+                        .font(.caption2.weight(.semibold))
+                        .accessibilityHidden(true)
+                }
+                .multilineTextAlignment(.trailing)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .contentShape(Rectangle())
+        }
+        .accessibilityLabel(Text("Sort order"))
+        .accessibilityValue(Text(model.order.title))
+    }
+
+    private var cloudWarning: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Label(cloudWarningTitle, systemImage: "exclamationmark.triangle.fill")
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(.orange)
+            Text(cloudWarningMessage)
+                .font(.caption)
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .padding(12)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Color.orange.opacity(0.10), in: RoundedRectangle(cornerRadius: 12))
+        .accessibilityElement(children: .combine)
+    }
+
     private struct Group {
         let title: LocalizedStringKey
         let color: Color
@@ -25,8 +80,9 @@ struct MediaFilterSheet: View {
                 VStack(alignment: .leading, spacing: 20) {
                     DustletModuleHeader(symbol: "line.3.horizontal.decrease.circle", title: "Filters", subtitle: "Choose a category or refine the current review.")
                     VStack(alignment: .leading, spacing: 12) {
-                        Picker("Sort order", selection: $model.order) {
-                            ForEach(MediaOrder.allCases) { Text($0.title).tag($0) }
+                        orderMenu
+                        if model.order == .oldest {
+                            cloudWarning
                         }
                         Divider()
                         Picker("Month", selection: $model.month) {
@@ -65,6 +121,14 @@ struct MediaFilterSheet: View {
                 }.padding(18)
             }.dustletBackground().navigationTitle("Filters").navigationBarTitleDisplayMode(.inline)
                 .toolbar { Button("Done") { dismiss() } }
+                .onChange(of: model.order) { _, newOrder in
+                    if newOrder == .oldest { showCloudWarning = true }
+                }
+                .alert(Text(cloudWarningTitle), isPresented: $showCloudWarning) {
+                    Button("OK", role: .cancel) {}
+                } message: {
+                    Text(cloudWarningMessage)
+                }
         }
     }
 }

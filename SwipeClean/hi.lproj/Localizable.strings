@@ -50,6 +50,8 @@
 "Restore to review" = "समीक्षा में वापस लाएँ";
 "Newest first" = "नवीनतम पहले";
 "Oldest first" = "सबसे पुराने पहले";
+"iCloud loading warning" = "iCloud से लोड होने की चेतावनी";
+"Older photos and videos may be stored only in iCloud. Loading them on demand in this order can cause delays or stuttering, even on a fast internet connection." = "पुरानी फ़ोटो और वीडियो केवल iCloud में संग्रहीत हो सकते हैं। इस क्रम में उन्हें ज़रूरत के अनुसार लोड करने पर तेज़ इंटरनेट कनेक्शन के बावजूद देरी या रुकावटें हो सकती हैं।";
 "Random order" = "यादृच्छिक क्रम";
 "Sort order" = "क्रम";
 "Statistics" = "आँकड़े";

@@ -51,6 +51,8 @@
 "Restore to review" = "確認リストに戻す";
 "Newest first" = "新しい順";
 "Oldest first" = "古い順";
+"iCloud loading warning" = "iCloud読み込みに関する注意";
+"Older photos and videos may be stored only in iCloud. Loading them on demand in this order can cause delays or stuttering, even on a fast internet connection." = "古い写真や動画はiCloudにのみ保存されている場合があります。この並び順では、必要に応じてiCloudから読み込むため、高速なインターネット接続でも遅延や表示のカクつきが発生することがあります。";
 "Random order" = "ランダム";
 "Sort order" = "並び順";
 "Statistics" = "統計";
