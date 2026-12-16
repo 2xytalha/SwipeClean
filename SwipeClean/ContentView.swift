@@ -10,6 +10,9 @@ private struct BurstGroup: Identifiable {
 struct ContentView: View {
     @ObservedObject var model: LibraryModel
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.dynamicTypeSize) private var dynamicType
+    @State private var swipeMode = false
     @AppStorage("appearance") private var appearance = "system"
     @AppStorage("protectFavorites") private var protectFavorites = true
     @State private var showReview = false
@@ -31,7 +34,7 @@ struct ContentView: View {
     @State private var people = false
     @State private var life = false
     @State private var files = false
-    @AppStorage("SwipeClean.onboarding.v3") private var onboarded = false
+    @AppStorage("Dustlet.onboarding.v4") private var onboarded = false
     @AppStorage("SwipeClean.swipeGuide.v3") private var swipeGuided = false
     @State private var swipeGuide = false
     @AppStorage("SwipeClean.autoplay") private var autoplay = false
@@ -43,40 +46,30 @@ struct ContentView: View {
             NavigationStack { landing.navigationTitle("Dustlet") }
                 .tabItem { Label("Home", systemImage: "house") }.tag(0)
             NavigationStack {
-                Group { if model.authorized { home } else { photoPermission } }
-                    .navigationTitle("Smart cleaning")
-            }.tabItem { Label("Smart cleaning", systemImage: "sparkles") }.tag(4)
-            NavigationStack {
-                if model.authorized {
-                        VStack(spacing: 10) {
-                            dashboard
-                            if let asset = model.remaining.first {
-                                SwipeDeck(asset: asset, model: model).id(asset.localIdentifier)
-                            } else if model.scanProgress != nil && model.filter.requiresScan {
-                                Spacer()
-                                ProgressView(value: model.scanProgress ?? 0)
-                                scanStatus
-                                Button("Cancel scan", role: .cancel) { model.cancelScan() }.disabled(model.scanCancelled)
-                                Spacer()
-                            } else if model.filter.requiresScan && !model.scanFinished {
-                                Spacer()
-                                ContentUnavailableView("Scan required", systemImage: "sparkles", description: Text("Start a new scan to refresh results."))
-                                Button("Scan again") { model.startScan() }.buttonStyle(.borderedProminent)
-                                Spacer()
-                            } else {
-                                Spacer()
-                                ContentUnavailableView("All caught up!", systemImage: "checkmark.seal", description: Text("Choose another filter or review your deletion list."))
-                                Button("Undo") { model.undo() }.disabled(model.decisions.isEmpty)
-                                Spacer()
+                Group {
+                    if !model.authorized { photoPermission }
+                    else if swipeMode { swipeWorkspace }
+                    else { home }
+                }
+                .navigationTitle(Text(swipeMode ? "Swipe" : "Clean"))
+                .navigationBarTitleDisplayMode(.inline)
+                .toolbar {
+                    ToolbarItem(placement: .topBarLeading) {
+                        if model.authorized && swipeMode {
+                            Button { withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.2)) { swipeMode = false } } label: {
+                                Label("Categories", systemImage: "chevron.backward")
                             }
-                            reviewButton
-                        }.padding(.horizontal, 16).padding(.vertical, 8)
-                            .toolbar(.hidden, for: .navigationBar)
-
-                } else { photoPermission.navigationTitle("Swipe") }
-            }.tabItem { Label("Swipe", systemImage: "rectangle.stack") }.tag(1)
-            NavigationStack { statsList.navigationTitle("Statistics") }
-                .tabItem { Label("Statistics", systemImage: "chart.bar.xaxis") }.tag(2)
+                        }
+                    }
+                    ToolbarItem(placement: .topBarTrailing) {
+                        if model.authorized && !swipeMode { Button { open(.all) } label: { Image(systemName: "rectangle.stack") }.accessibilityLabel("Swipe") }
+                    }
+                }
+            }.tabItem { Label("Clean", systemImage: "sparkles") }.tag(1)
+            NavigationStack { toolsHub.navigationTitle("Tools") }
+                .tabItem { Label("Tools", systemImage: "square.grid.2x2") }.tag(4)
+            NavigationStack { statsList.navigationTitle("Activity") }
+                .tabItem { Label("Activity", systemImage: "chart.bar.xaxis") }.tag(2)
             NavigationStack { settingsForm }
                 .tabItem { Label("Settings", systemImage: "gearshape") }.tag(3)
         }
@@ -105,10 +98,12 @@ struct ContentView: View {
                 else { photoPermission.toolbar { Button("Done") { studio = false } } }
             }
         }
-        .sheet(isPresented: $personal) {
+        .sheet(isPresented: $personal, onDismiss: {
+            if tab == 1 && swipeMode && model.authorized && !swipeGuided { swipeGuide = true }
+        }) {
             if model.authorized {
                 PersonalIntelligenceView(model: model, intelligence: model.intelligence) { assets in
-                    model.selectPersonal(assets); tab = 1; personal = false
+                    model.selectPersonal(assets); swipeMode = true; tab = 1; personal = false
                 }
             } else {
                 NavigationStack { photoPermission.toolbar { Button("Done") { personal = false } } }
@@ -140,8 +135,9 @@ struct ContentView: View {
         .onChange(of: model.upcoming.map(\.localIdentifier), initial: true) { _, _ in CardImageCache.shared.preheat(model.upcoming) }
         .onAppear { model.protectFavorites = protectFavorites; if !onboarded { guide = true } }
         .onChange(of: protectFavorites) { _, value in model.protectFavorites = value }
-        .onChange(of: tab) { _, value in if value == 1 && model.authorized && !swipeGuided { swipeGuide = true } }
-        .onChange(of: model.authorized) { _, value in if value && tab == 1 && !swipeGuided { swipeGuide = true } }
+        .onChange(of: tab) { _, value in if value == 1 && swipeMode && model.authorized && !swipeGuided && !personal { swipeGuide = true } }
+        .onChange(of: model.authorized) { _, value in if value && tab == 1 && swipeMode && !swipeGuided && !personal && !studio { swipeGuide = true } }
+        .onChange(of: swipeMode) { _, value in if value && tab == 1 && model.authorized && !swipeGuided && !personal { swipeGuide = true } }
         .onChange(of: model.filter) { _, value in if value.requiresScan && !model.scanFinished { model.startScan() } }
         .onChange(of: scenePhase) { _, phase in
             if phase == .active { model.reload(); CardImageCache.shared.preheat(model.upcoming) }
@@ -164,7 +160,7 @@ struct ContentView: View {
     private func open(_ filter: MediaFilter, month: String? = nil, album: String? = nil, burst: String? = nil) {
         model.select(filter, month: month, album: album, burst: burst)
         if filter.requiresScan && !model.scanFinished { model.startScan() }
-        tab = 1
+        swipeMode = true; tab = 1
     }
 
     private var burstGroups: [BurstGroup] {
@@ -173,43 +169,117 @@ struct ContentView: View {
             .sorted { ($0.assets.first?.creationDate ?? .distantPast) > ($1.assets.first?.creationDate ?? .distantPast) }
     }
 
+    private var columns: [GridItem] {
+        dynamicType.isAccessibilitySize ? [GridItem(.flexible())] : [GridItem(.flexible()), GridItem(.flexible())]
+    }
+    private func openClean() { swipeMode = false; tab = 1 }
     private var landing: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 20) {
-                HStack(spacing: 10) {
-                    Image("DustletMark").resizable().scaledToFit().frame(width: 52, height: 52)
-                        .clipShape(RoundedRectangle(cornerRadius: 13))
-                    VStack(alignment: .leading) {
+            VStack(alignment: .leading, spacing: 22) {
+                HStack(spacing: 12) {
+                    Image("DustletMark").resizable().scaledToFit().frame(width: 54, height: 54)
+                        .clipShape(RoundedRectangle(cornerRadius: 15)).accessibilityHidden(true)
+                    VStack(alignment: .leading, spacing: 3) {
                         Text(verbatim: "dustlet.").font(.largeTitle.bold())
                         Text("A little less. A lot more.").font(.subheadline).foregroundStyle(.secondary)
                     }
                 }
-                VStack(alignment: .leading, spacing: 10) {
-                    Text("Estimated lifetime cleanup").font(.subheadline)
-                    Text(MediaSizing.format(model.estimatedDeletedBytes)).font(.largeTitle.bold()).contentTransition(.numericText())
-                    Text("Storage is reclaimed after Recently Deleted is emptied.").font(.caption)
-                }.foregroundStyle(.white).padding(20).frame(maxWidth: .infinity, alignment: .leading)
-                    .background(DustletBrand.indigo, in: RoundedRectangle(cornerRadius: 26))
-                LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 12) {
-                    tile("Smart cleaning", icon: "sparkles", detail: Text("Photos")) { tab = 4 }
-                    tile("Swipe", icon: "rectangle.stack", detail: Text("All media")) { open(.all) }
-                    tile("Media Studio", icon: "wand.and.stars", detail: Text("Convert and compress")) { studio = true }
-                    tile("Personal intelligence", icon: "brain", detail: Text("Your cleanup plan")) { personal = true }
+                VStack(alignment: .leading, spacing: 12) {
+                    Label("Estimated lifetime cleanup", systemImage: "sparkles").font(.subheadline.weight(.medium))
+                    Text(MediaSizing.format(model.estimatedDeletedBytes)).font(.system(.largeTitle, design: .rounded).weight(.bold))
+                        .contentTransition(.numericText()).minimumScaleFactor(0.6)
+                    Text("Storage is reclaimed after Recently Deleted is emptied.").font(.caption).foregroundStyle(.white.opacity(0.90))
+                    Button { openClean() } label: {
+                        Label("Start cleaning", systemImage: "arrow.right.circle.fill").font(.headline)
+                            .frame(maxWidth: .infinity).padding(.vertical, 12)
+                    }.buttonStyle(.plain).foregroundStyle(DustletBrand.indigo).background(.white, in: RoundedRectangle(cornerRadius: 15))
+                }.foregroundStyle(.white).padding(22).frame(maxWidth: .infinity, alignment: .leading)
+                    .background(DustletHeroBackground()).clipShape(RoundedRectangle(cornerRadius: 28))
+                if model.authorized && !model.pending.isEmpty {
+                    Button { showReview = true } label: {
+                        HStack(spacing: 12) {
+                            DustletGlyph(symbol: "tray.full")
+                            VStack(alignment: .leading) {
+                                Text("Review \(model.pending.count) items").font(.headline)
+                                Text(MediaSizing.format(model.estimatedPendingBytes)).font(.caption).foregroundStyle(.secondary)
+                            }
+                            Spacer()
+                            Image(systemName: "chevron.forward").foregroundStyle(.secondary)
+                        }.padding(16).dustletSurface()
+                    }.buttonStyle(DustletPressStyle())
+                }
+                Text("Your spaces").font(.title2.bold()).accessibilityAddTraits(.isHeader)
+                LazyVGrid(columns: columns, spacing: 12) {
+                    tile("Photos and videos", icon: "photo.on.rectangle.angled", detail: Text("Smart cleaning")) { openClean() }
                     tile("People", icon: "person.crop.circle", detail: Text("Contacts and groups")) { people = true }
                     tile("Life organizer", icon: "calendar", detail: Text("Calendar and reminders")) { life = true }
                     tile("File Studio", icon: "folder", detail: Text("Files and audio")) { files = true }
-                    tile("Statistics", icon: "chart.bar.xaxis", detail: Text("Cleanup history")) { tab = 2 }
-                    tile("Settings", icon: "gearshape", detail: Text("Appearance")) { tab = 3 }
                 }
+                Text("Quick tools").font(.title2.bold()).accessibilityAddTraits(.isHeader)
+                LazyVGrid(columns: columns, spacing: 12) {
+                    tile("Swipe", icon: "rectangle.stack", detail: Text("All media")) { open(.all) }
+                    tile("Media Studio", icon: "wand.and.stars", detail: Text("Convert and compress")) { studio = true }
+                    tile("Personal intelligence", icon: "brain", detail: Text("Your cleanup plan")) { personal = true }
+                    tile("Activity", icon: "chart.bar.xaxis", detail: Text("Cleanup history")) { tab = 2 }
+                }
+                Label("Private by design", systemImage: "lock.shield").font(.footnote.weight(.medium)).foregroundStyle(.secondary)
+                    .frame(maxWidth: .infinity, alignment: .center)
             }.padding(20)
-        }.background(Color(uiColor: .systemGroupedBackground))
+        }.dustletBackground()
+    }
+    private var toolsHub: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 18) {
+                DustletModuleHeader(symbol: "wand.and.stars", title: "Tools", subtitle: "Make your media and everyday spaces work for you.")
+                Text("Media tools").font(.title2.bold()).accessibilityAddTraits(.isHeader)
+                LazyVGrid(columns: columns, spacing: 12) {
+                    tile("Media Studio", icon: "wand.and.stars", detail: Text("Convert and compress")) { studio = true }
+                    tile("Personal intelligence", icon: "brain", detail: Text("Your cleanup plan")) { personal = true }
+                    tile("Album tools", icon: "folder.badge.plus", detail: Text("Organize photos")) {
+                        if model.authorized { albumTools = true } else { openClean() }
+                    }
+                    tile("Swipe", icon: "rectangle.stack", detail: Text("All media")) { open(.all) }
+                }
+                Text("Everyday organization").font(.title2.bold()).accessibilityAddTraits(.isHeader)
+                LazyVGrid(columns: columns, spacing: 12) {
+                    tile("People", icon: "person.crop.circle", detail: Text("Contacts and groups")) { people = true }
+                    tile("Life organizer", icon: "calendar", detail: Text("Calendar and reminders")) { life = true }
+                    tile("File Studio", icon: "folder", detail: Text("Files and audio")) { files = true }
+                }
+            }.padding(18)
+        }.dustletBackground()
+    }
+    private var swipeWorkspace: some View {
+        VStack(spacing: 10) {
+                            dashboard
+                            if let asset = model.remaining.first {
+                                SwipeDeck(asset: asset, model: model).id(asset.localIdentifier)
+                            } else if model.scanProgress != nil && model.filter.requiresScan {
+                                Spacer()
+                                ProgressView(value: model.scanProgress ?? 0)
+                                scanStatus
+                                Button("Cancel scan", role: .cancel) { model.cancelScan() }.disabled(model.scanCancelled)
+                                Spacer()
+                            } else if model.filter.requiresScan && !model.scanFinished {
+                                Spacer()
+                                ContentUnavailableView("Scan required", systemImage: "sparkles", description: Text("Start a new scan to refresh results."))
+                                Button("Scan again") { model.startScan() }.buttonStyle(.borderedProminent)
+                                Spacer()
+                            } else {
+                                Spacer()
+                                ContentUnavailableView("All caught up!", systemImage: "checkmark.seal", description: Text("Choose another filter or review your deletion list."))
+                                Button("Undo") { model.undo() }.disabled(model.decisions.isEmpty)
+                                Spacer()
+                            }
+                            reviewButton
+                        }.padding(.horizontal, 16).padding(.vertical, 8).dustletBackground()
     }
 
     private var photoPermission: some View {
         VStack(spacing: 18) {
             Image(systemName: "photo.on.rectangle.angled").font(.system(size: 60)).foregroundStyle(DustletBrand.indigo)
             Text("Make space for what matters.").font(.title.bold()).multilineTextAlignment(.center)
-            Text("Swipe left to mark, right to keep. Nothing is deleted until you confirm.").multilineTextAlignment(.center).foregroundStyle(.secondary)
+            Text(reverse ? "Swipe right to mark, left to keep. Nothing is deleted until you confirm." : "Swipe left to mark, right to keep. Nothing is deleted until you confirm.").multilineTextAlignment(.center).foregroundStyle(.secondary)
             Button {
                 if model.authorization == .notDetermined { Task { await model.requestAccess() } }
                 else if let url = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(url) }
@@ -222,6 +292,7 @@ struct ContentView: View {
     private var home: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 18) {
+                DustletModuleHeader(symbol: "sparkles", title: "Smart cleaning", subtitle: "Explore suggestions and review your media before removing anything.")
                 VStack(alignment: .leading, spacing: 8) {
                     Text("Library overview").font(.subheadline).foregroundStyle(.secondary)
                     Text(MediaSizing.format(model.estimatedDeletedBytes)).font(.largeTitle.bold()).foregroundStyle(Color.accentColor)
@@ -245,7 +316,7 @@ struct ContentView: View {
                     Text("Analyzed \(model.scanResults.videoScanned) videos; \(model.scanResults.videoUnavailable) unavailable").font(.caption).foregroundStyle(.secondary)
                     Text("Verified \(model.scanResults.verifiedResourceCount) resources; \(model.scanResults.verificationUnavailable) unavailable").font(.caption).foregroundStyle(.secondary)
                 }
-                LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 12) {
+                LazyVGrid(columns: columns, spacing: 12) {
                     category(.similar, "photo.stack")
                     category(.duplicates, "square.on.square")
                     category(.blurry, "camera.filters")
@@ -254,15 +325,24 @@ struct ContentView: View {
                     category(.bestShots, "star.circle")
                     category(.editedSimilar, "crop")
                     category(.accidental, "camera.metering.unknown")
+                }
+                Text("Photo organization").font(.title2.bold()).accessibilityAddTraits(.isHeader)
+                LazyVGrid(columns: columns, spacing: 12) {
                     category(.raw, "camera.aperture")
                     category(.livePhotos, "livephoto")
                     tile("Burst photos", icon: "square.stack", detail: Text("\(model.count(.bursts)) items")) { groupReview = .bursts }
                     tile("Swipe burst photos", icon: "rectangle.stack", detail: Text("All burst photos")) { burstPicker = true }
                     category(.closedEyes, "eye.slash")
+                }
+                Text("Videos and verified copies").font(.title2.bold()).accessibilityAddTraits(.isHeader)
+                LazyVGrid(columns: columns, spacing: 12) {
                     category(.similarVideos, "film.stack")
                     category(.duplicateVideos, "rectangle.on.rectangle")
                     category(.verifiedPhotos, "checkmark.shield")
                     category(.verifiedVideos, "checkmark.shield.fill")
+                }
+                Text("Library filters").font(.title2.bold()).accessibilityAddTraits(.isHeader)
+                LazyVGrid(columns: columns, spacing: 12) {
                     tile("Album tools", icon: "folder.badge.plus", detail: Text("Organize photos")) { albumTools = true }
                     category(.large, "externaldrive")
                     category(.screenshots, "iphone")
@@ -275,7 +355,7 @@ struct ContentView: View {
                     .buttonStyle(.borderedProminent)
                 reviewButton
             }.padding(16)
-        }
+        }.dustletBackground()
     }
     private var scanStatus: some View {
         VStack(alignment: .leading, spacing: 4) {
@@ -300,13 +380,8 @@ struct ContentView: View {
     }
     private func tile(_ title: LocalizedStringKey, icon: String, detail: Text, action: @escaping () -> Void) -> some View {
         Button(action: action) {
-            VStack(alignment: .leading, spacing: 8) {
-                Image(systemName: icon).font(.title2).foregroundStyle(Color.accentColor)
-                Text(title).font(.subheadline.weight(.semibold)).foregroundStyle(.primary)
-                detail.font(.caption).foregroundStyle(.secondary)
-            }.frame(maxWidth: .infinity, minHeight: 88, alignment: .leading).padding(14)
-                .background(.thinMaterial, in: RoundedRectangle(cornerRadius: 20))
-        }.buttonStyle(.plain)
+            DustletTile(title: title, symbol: icon, detail: detail)
+        }.buttonStyle(DustletPressStyle()).accessibilityElement(children: .combine)
     }
 
     private var dashboard: some View {
@@ -317,7 +392,7 @@ struct ContentView: View {
                 }
                 Spacer()
                 Menu {
-                    Picker("Media", selection: $model.filter) {
+                    Picker("Media", selection: Binding(get: { model.filter }, set: { value in if value != model.filter { model.select(value) } })) {
                         ForEach(MediaFilter.allCases.filter { $0 != .personal || model.filter == .personal }) { Text($0.title).tag($0) }
                     }
                     Picker("Sort order", selection: $model.order) {
@@ -373,6 +448,10 @@ struct ContentView: View {
     }
     private var statsList: some View {
         List {
+                Section {
+                    DustletModuleHeader(symbol: "chart.bar.xaxis", title: "Activity", subtitle: "Follow your review progress and cleanup history.")
+                        .listRowInsets(EdgeInsets()).listRowBackground(Color.clear).listRowSeparator(.hidden)
+                }
                 Section("Library overview") {
                     LabeledContent("Total media", value: model.assets.count.formatted())
                     LabeledContent("Reviewed", value: model.totalReviewed.formatted())
@@ -401,6 +480,10 @@ struct ContentView: View {
 
     private var settingsForm: some View {
             Form {
+                Section {
+                    DustletModuleHeader(symbol: "gearshape", title: "Settings", subtitle: "Make Dustlet work the way you like.")
+                        .listRowInsets(EdgeInsets()).listRowBackground(Color.clear).listRowSeparator(.hidden)
+                }
                 Section("Appearance") {
                     Picker("Theme", selection: $appearance) {
                         Text("System").tag("system")
@@ -420,6 +503,10 @@ struct ContentView: View {
                     Slider(value: $sensitivity, in: 60...140, step: 10)
                     Button("Usage guide") { if showSettings { showSettings = false; DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { replayGuide = true } } else { replayGuide = true } }
                 }
+                Section("Privacy controls") {
+                    Button { personal = true } label: { Label("Personal intelligence", systemImage: "brain") }
+                    Button { if let url = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(url) } } label: { Label("Manage permissions", systemImage: "hand.raised") }
+                }
                 Section("Safety") {
                     Toggle("Protect favorites", isOn: $protectFavorites)
                     Button("Reset review progress", role: .destructive) { reset = true }
@@ -432,10 +519,10 @@ struct ContentView: View {
                     Link(destination: URL(string: "https://talhaates.qd.je")!) {
                         Label("Website", systemImage: "globe")
                     }
-                    LabeledContent("Version", value: Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "0.5.5")
+                    LabeledContent("Version", value: Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "0.5.6")
                 }
                 Section("Privacy") {
-                    Text("No account, ads or analytics. Your media stays in your photo library. iCloud previews may download through Apple Photos.")
+                    Text("No account, ads or analytics. Processing stays on your device. Apple Photos may download iCloud previews; exported copies and backups are shared only when you choose.")
                         .font(.footnote).foregroundStyle(.secondary)
                 }
             }

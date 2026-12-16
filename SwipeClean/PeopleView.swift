@@ -364,6 +364,10 @@ struct PeopleView: View {
     var body: some View {
         NavigationStack {
             List {
+                Section {
+                    DustletModuleHeader(symbol: "person.crop.circle", title: "People", subtitle: "Review contacts, organize groups and protect your address book.")
+                        .listRowInsets(EdgeInsets()).listRowBackground(Color.clear).listRowSeparator(.hidden)
+                }
                 if model.readable {
                     Section {
                         LabeledContent("Contacts", value: model.contacts.count.formatted())

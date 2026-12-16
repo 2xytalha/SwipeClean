@@ -178,6 +178,10 @@ struct LifeView: View {
         NavigationStack {
             List {
                 Section {
+                    DustletModuleHeader(symbol: "calendar", title: "Life organizer", subtitle: "Review calendar events and reminders at your own pace.")
+                        .listRowInsets(EdgeInsets()).listRowBackground(Color.clear).listRowSeparator(.hidden)
+                }
+                Section {
                     if model.eventsAllowed {
                         LabeledContent("Reviewable events", value: model.events.count.formatted())
                         Button { duplicates = false; showEvents = true } label: { Label("Swipe calendar events", systemImage: "calendar") }

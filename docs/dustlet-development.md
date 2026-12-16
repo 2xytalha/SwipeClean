@@ -30,6 +30,8 @@ Repair C2 checkpoint (v0.5.4 build 10): recurring calendar occurrence review, da
 
 Cross-cutting checkpoint (v0.5.5 build 11): persistent group keeper constraints, photo revision snapshots, exact deletion list check, PhotoKit change observer, preview memory and lifecycle improvements, VoiceOver swipe actions, 14 pure Swift regression assertions and real-device checklist. Build/device QA pending. No Phase 4.
 
+Design checkpoint (v0.5.6 build 12): five-tab navigation, shared Soft Indigo component system, grouped home/tools/cleaning areas, six-page onboarding, module headers, Dynamic Type grids and reduced-motion feedback. v0.5.5 CI passed 14 assertions and IPA build. Design build and physical-device QA pending. No Phase 4.
+
 ## Remaining quality gaps (audit before final)
 - Multiple named rules implemented in phase 3 (up to 50); device QA pending.
 - Repair A adds separate SHA-256 verification for local, single-resource, unedited photos and videos; visual matching remains distinct. Candidate metadata limits coverage; initial repair build 49770648692 succeeded; expanded repair build 49772379089 succeeded (attempt 4); device QA pending.

@@ -7,26 +7,18 @@ import ImageIO
 struct MediaStudioView: View {
     @ObservedObject var model: LibraryModel
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.dynamicTypeSize) private var dynamicType
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 18) {
-                VStack(alignment: .leading, spacing: 8) {
-                    Image(systemName: "wand.and.stars").font(.system(size: 32, weight: .semibold))
-                    Text("Media Studio").font(.largeTitle.bold())
-                    Text("Create new copies. Your originals stay safe.").font(.subheadline)
-                }.foregroundStyle(.white).padding(22).frame(maxWidth: .infinity, alignment: .leading)
-                    .background(DustletBrand.indigo, in: RoundedRectangle(cornerRadius: 26))
-                LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 12) {
+                DustletModuleHeader(symbol: "wand.and.stars", title: "Media Studio", subtitle: "Create new copies. Your originals stay safe.")
+                LazyVGrid(columns: dynamicType.isAccessibilitySize ? [GridItem(.flexible())] : [GridItem(.flexible()), GridItem(.flexible())], spacing: 12) {
                     ForEach(StudioTool.allCases) { tool in
                         NavigationLink {
                             StudioWorkspace(model: model, tool: tool)
                         } label: {
-                            VStack(alignment: .leading, spacing: 10) {
-                                Image(systemName: tool.symbol).font(.title2).foregroundStyle(DustletBrand.indigo)
-                                Text(LocalizedStringKey(tool.title)).font(.subheadline.weight(.semibold)).foregroundStyle(.primary)
-                            }.padding(16).frame(maxWidth: .infinity, minHeight: 112, alignment: .leading)
-                                .background(.thinMaterial, in: RoundedRectangle(cornerRadius: 22))
-                        }.buttonStyle(.plain)
+                            DustletTile(title: LocalizedStringKey(tool.title), symbol: tool.symbol, detail: Text(LocalizedStringKey(tool.videoOnly ? "Video tool" : tool.photoOnly ? "Photo tool" : "Media tool")))
+                        }.buttonStyle(DustletPressStyle())
                     }
                 }
             }.padding(18)

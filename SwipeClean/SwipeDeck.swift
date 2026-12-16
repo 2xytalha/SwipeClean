@@ -170,7 +170,7 @@ struct SwipeDeck: View {
             Task {
                 await model.changeFavorite(asset, to: action == .favorite)
                 guard model.favorite(asset) == (action == .favorite) else { reset(); committing = false; return }
-                withAnimation(.spring(response: 0.25, dampingFraction: 0.6)) { offset = .zero; burst = action == .favorite }
+                withAnimation(reduceMotion ? nil : .spring(response: 0.25, dampingFraction: 0.6)) { offset = .zero; burst = action == .favorite }
                 try? await Task.sleep(for: .milliseconds(reduceMotion ? 100 : 350))
                 reset(); committing = false
             }

@@ -53,8 +53,9 @@
 
 ## Cross-cutting
 - v0.5.4 build 49795277637 succeeded. v0.5.5 build 11 adds photo change observation, revision revalidation, cross-queue keeper constraints, confirmation-list consistency, preview memory cap, background scan cancellation and swipe accessibility actions. New build/device QA pending.
-- [ ] Consistent navigation and brand system, accessibility (Dynamic Type, VoiceOver, Reduce Motion), error states, onboarding and localized permissions.
+- [x] Shared brand surfaces, headers and tiles, five-tab Home/Clean/Tools/Activity/Settings navigation, six-page onboarding and separate gesture guide; accessible grid sizing and reduced-motion press feedback. v0.5.6 build pending.
+- [ ] Device-check navigation, onboarding, all module layouts, animation, large text and VoiceOver. Localized system permission prompts and 12-language audit remain final-phase work.
 - [x] Added docs/dustlet-device-checklist.md for real-device regression; actual execution pending.
-- [x] Added 14 pure Swift assertions for keeper selection, final deletion safeguards and revision snapshots in IPA workflow. First CI execution pending. No simulator required.
+- [x] Added 14 pure Swift assertions for keeper selection, final deletion safeguards and revision snapshots in IPA workflow. CI run 49796592033 passed all assertions. No simulator required.
 - [ ] Broaden automated tests to archive crypto, date-only deadlines, formatting, file providers and output validation.
 - [ ] Final Phase 4 only after repair review: Face ID and share-extension tools, full localization, signing/release readiness.

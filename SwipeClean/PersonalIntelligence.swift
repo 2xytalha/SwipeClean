@@ -210,6 +210,10 @@ struct PersonalIntelligenceView: View {
         NavigationStack {
             List {
                 Section {
+                    DustletModuleHeader(symbol: "brain", title: "Personal intelligence", subtitle: "Create local cleanup suggestions, goals and rules.")
+                        .listRowInsets(EdgeInsets()).listRowBackground(Color.clear).listRowSeparator(.hidden)
+                }
+                Section {
                     Toggle("Learn from my decisions", isOn: $intelligence.enabled)
                     Text("Learning stays on this device and never deletes anything automatically.").font(.footnote).foregroundStyle(.secondary)
                     LabeledContent("Learned decisions", value: intelligence.count.formatted())

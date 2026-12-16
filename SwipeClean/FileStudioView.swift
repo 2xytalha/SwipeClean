@@ -222,6 +222,10 @@ struct FileStudioView: View {
         NavigationStack {
             List {
                 Section {
+                    DustletModuleHeader(symbol: "folder", title: "File Studio", subtitle: "Review files in folders you choose, and make audio copies.")
+                        .listRowInsets(EdgeInsets()).listRowBackground(Color.clear).listRowSeparator(.hidden)
+                }
+                Section {
                     Button { importer = true } label: { Label("Choose folder", systemImage: "folder") }.disabled(busy)
                     if let root { Text(root.lastPathComponent).font(.headline) }
                     Text("Only the folder you choose can be scanned. Hidden files, packages and symbolic links are skipped.").font(.caption).foregroundStyle(.secondary)
