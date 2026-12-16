@@ -6,8 +6,8 @@ options:
 settings:
   base:
     SWIFT_VERSION: "5.0"
-    MARKETING_VERSION: "0.4.0"
-    CURRENT_PROJECT_VERSION: "4"
+    MARKETING_VERSION: "0.5.0"
+    CURRENT_PROJECT_VERSION: "5"
 targets:
   Dustlet:
     type: application
@@ -22,6 +22,9 @@ targets:
         GENERATE_INFOPLIST_FILE: YES
         INFOPLIST_KEY_CFBundleDisplayName: Dustlet
         INFOPLIST_KEY_NSPhotoLibraryUsageDescription: "Dustlet needs access to review and delete only the photos and videos you choose. / Seçtiğiniz fotoğraf ve videoları incelemek ve silmek için galeri erişimi gerekir."
+        INFOPLIST_KEY_NSContactsUsageDescription: "Dustlet reviews and edits the contacts you choose. / Dustlet yalnızca seçtiğiniz kişileri inceler ve düzenler."
+        INFOPLIST_KEY_NSCalendarsFullAccessUsageDescription: "Dustlet reviews editable events and removes only those you confirm. / Dustlet düzenlenebilir etkinlikleri inceler ve yalnızca onayladıklarınızı kaldırır."
+        INFOPLIST_KEY_NSRemindersFullAccessUsageDescription: "Dustlet reviews completed and overdue reminders you choose. / Dustlet seçtiğiniz tamamlanmış ve gecikmiş hatırlatıcıları inceler."
         INFOPLIST_KEY_UILaunchScreen_Generation: YES
         INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents: YES
         INFOPLIST_KEY_UISupportedInterfaceOrientations: UIInterfaceOrientationPortrait

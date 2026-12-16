@@ -27,6 +27,9 @@ struct ContentView: View {
     @State private var burstPicker = false
     @State private var studio = false
     @State private var personal = false
+    @State private var people = false
+    @State private var life = false
+    @State private var files = false
     @AppStorage("SwipeClean.onboarding.v3") private var onboarded = false
     @AppStorage("SwipeClean.swipeGuide.v3") private var swipeGuided = false
     @State private var swipeGuide = false
@@ -85,6 +88,9 @@ struct ContentView: View {
                 Button(album.title) { chooseAlbum = false; open(.all, album: album.id) }
             }.navigationTitle("Albums").toolbar { Button("Done") { chooseAlbum = false } } }
         }
+        .sheet(isPresented: $people) { PeopleView() }
+        .sheet(isPresented: $life) { LifeView() }
+        .sheet(isPresented: $files) { FileStudioView() }
         .sheet(isPresented: $albumTools) { AlbumToolsView(model: model) }
         .sheet(isPresented: $studio) {
             NavigationStack {
@@ -181,6 +187,9 @@ struct ContentView: View {
                     tile("Swipe", icon: "rectangle.stack", detail: Text("All media")) { tab = 1 }
                     tile("Media Studio", icon: "wand.and.stars", detail: Text("Convert and compress")) { studio = true }
                     tile("Personal intelligence", icon: "brain", detail: Text("Your cleanup plan")) { personal = true }
+                    tile("People", icon: "person.crop.circle", detail: Text("Contacts and groups")) { people = true }
+                    tile("Life organizer", icon: "calendar", detail: Text("Calendar and reminders")) { life = true }
+                    tile("File Studio", icon: "folder", detail: Text("Files and audio")) { files = true }
                     tile("Statistics", icon: "chart.bar.xaxis", detail: Text("Cleanup history")) { tab = 2 }
                     tile("Settings", icon: "gearshape", detail: Text("Appearance")) { tab = 3 }
                 }
@@ -386,7 +395,7 @@ struct ContentView: View {
                     Link(destination: URL(string: "https://talhaates.qd.je")!) {
                         Label("Website", systemImage: "globe")
                     }
-                    LabeledContent("Version", value: Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "0.4.0")
+                    LabeledContent("Version", value: Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "0.5.0")
                 }
                 Section("Privacy") {
                     Text("No account, ads or analytics. Your media stays in your photo library. iCloud previews may download through Apple Photos.")

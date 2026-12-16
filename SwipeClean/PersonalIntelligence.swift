@@ -57,6 +57,11 @@ struct CleanupRule: Codable, Equatable {
         return MediaSizing.estimate(asset) >= Int64(minimumMB) * 1_000_000
     }
 }
+struct NamedCleanupRule: Codable, Identifiable {
+    var id = UUID()
+    var name: String
+    var rule: CleanupRule
+}
 private struct LearningEvent: Codable {
     var id: String
     let kind: CleanupKind
@@ -77,6 +82,9 @@ final class PersonalIntelligence: ObservableObject {
         didSet { UserDefaults.standard.set(enabled, forKey: "Dustlet.learning.enabled") }
     }
     @Published private var events: [LearningEvent] = []
+    @Published var savedRules: [NamedCleanupRule] = [] {
+        didSet { if let data = try? JSONEncoder().encode(savedRules) { UserDefaults.standard.set(data, forKey: "Dustlet.cleanup.rules") } }
+    }
     @Published var rule: CleanupRule {
         didSet {
             if let data = try? JSONEncoder().encode(rule) { UserDefaults.standard.set(data, forKey: "Dustlet.cleanup.rule") }
@@ -87,6 +95,13 @@ final class PersonalIntelligence: ObservableObject {
         if let data = UserDefaults.standard.data(forKey: "Dustlet.learning.events"), let stored = try? JSONDecoder().decode([LearningEvent].self, from: data) { events = stored }
         if let data = UserDefaults.standard.data(forKey: "Dustlet.cleanup.rule"), let stored = try? JSONDecoder().decode(CleanupRule.self, from: data) { rule = stored }
         else { rule = CleanupRule() }
+        if let data = UserDefaults.standard.data(forKey: "Dustlet.cleanup.rules"), let stored = try? JSONDecoder().decode([NamedCleanupRule].self, from: data) { savedRules = stored }
+    }
+    func saveRule(name: String, replacing id: UUID?) {
+        let clean = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !clean.isEmpty else { return }
+        if let id, let index = savedRules.firstIndex(where: { $0.id == id }) { savedRules[index].name = clean; savedRules[index].rule = rule }
+        else if savedRules.count < 50 { savedRules.append(NamedCleanupRule(name: clean, rule: rule)) }
     }
     var count: Int { events.count }
     func record(_ asset: PHAsset, delete: Bool) {
@@ -183,6 +198,8 @@ struct PersonalIntelligenceView: View {
     @State private var matchedRule = false
     @State private var reset = false
     @State private var showSearch = false
+    @State private var ruleName = ""
+    @State private var editingRule: UUID?
     @Environment(\.dismiss) private var dismiss
     private var available: [PHAsset] {
         let reviewed = Set(model.decisions.map(\.id))
@@ -222,14 +239,31 @@ struct PersonalIntelligenceView: View {
                     Text("Plans prioritize larger unreviewed items. Sizes are estimated, not guaranteed storage savings.").font(.footnote).foregroundStyle(.secondary)
                 } header: { Text("Storage goal") }
                 Section {
+                    ForEach(intelligence.savedRules) { saved in
+                        HStack {
+                            Button {
+                                editingRule = saved.id; ruleName = saved.name; intelligence.rule = saved.rule
+                            } label: { Label(saved.name, systemImage: editingRule == saved.id ? "checkmark.circle.fill" : "slider.horizontal.3") }
+                                .buttonStyle(.plain)
+                            Spacer()
+                            Button(role: .destructive) {
+                                intelligence.savedRules.removeAll { $0.id == saved.id }
+                                if editingRule == saved.id { editingRule = nil; ruleName = "" }
+                            } label: { Image(systemName: "trash") }.buttonStyle(.borderless).accessibilityLabel("Delete saved rule")
+                        }
+                    }
+                    Button("New rule") { editingRule = nil; ruleName = ""; intelligence.rule = CleanupRule() }
+                    TextField("Rule name", text: $ruleName)
                     Picker("Media category", selection: $intelligence.rule.kind) {
                         ForEach(CleanupKind.allCases) { item in Text(LocalizedStringKey(item.title)).tag(item) }
                     }
                     Stepper("Older than \(intelligence.rule.minAgeDays) days", value: $intelligence.rule.minAgeDays, in: 0...3650, step: 15)
                     Stepper("At least \(intelligence.rule.minimumMB) MB", value: $intelligence.rule.minimumMB, in: 0...500, step: 5)
+                    Button("Save rule") { intelligence.saveRule(name: ruleName, replacing: editingRule); editingRule = nil; ruleName = "" }
+                        .disabled(ruleName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || (editingRule == nil && intelligence.savedRules.count >= 50))
                     Button("Find matching media") { ruleResults = available.filter { intelligence.rule.matches($0) }; matchedRule = true }
                     if matchedRule { resultRow(ruleResults) }
-                } header: { Text("My smart rule") } footer: { Text("Your rule only creates a review queue. Nothing is deleted automatically.") }
+                } header: { Text("My smart rules") } footer: { Text("Your rule only creates a review queue. Nothing is deleted automatically.") }
                 Section {
                     Button { showSearch = true } label: { Label("Find similar from a photo", systemImage: "magnifyingglass") }
                 }

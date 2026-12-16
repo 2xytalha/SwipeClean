@@ -14,10 +14,18 @@ Implemented initial versions of all 12 selected features: Vision similarity, bes
 Local image/video comparisons are bounded, heuristics may miss or misclassify. Album deletion requires full permission and revalidation. Live Photo conversion saves a new still, original kept. On-device validation pending.
 
 ## Phase 2 — v0.4.0
-Implemented first versions of all 10 Media Studio tools: batch photo and video compression, per-item target size (best effort), JPEG/PNG/HEIC, resolution/FPS conversion, trim, GIF (10 seconds/640px), frame extraction, batch photo resize, before/after comparison. Batch limit 20. Outputs are new files, explicit save only. Local learning (opt-in), personalized category suggestions, estimated storage target, one editable persisted smart rule, reference search (up to 1,500 recent local images, 100 results). No automatic deletion. English/Turkish added; device QA and build verification pending.
+Implemented first versions of all 10 Media Studio tools: batch photo and video compression, per-item target size (best effort), JPEG/PNG/HEIC, resolution/FPS conversion, trim, GIF (10 seconds/640px), frame extraction, batch photo resize, before/after comparison. Batch limit 20. Outputs are new files, explicit save only. Local learning (opt-in), personalized category suggestions, estimated storage target, multiple named persisted smart rules, reference search (up to 1,500 recent local images, 100 results). No automatic deletion. English/Turkish added. Build v0.4.0 succeeded and prerelease exists; device QA pending.
 
 ## Phase 3 — v0.5.0
-People (8), Calendar/Reminders (4), Files/Audio (3). Pending.
+Initial implementations: People (8) — swipe review, possible duplicates and same-number detection, incomplete records, same-container equivalent-vCard merge with group membership checks, selected phone formatting, group creation/rename/membership, VCF export/import, AES-GCM device-bound contact archive and automatic encrypted backups before contact edits. Life (4) — swipe events, possible duplicate events, completed and overdue reminder review. Files (3) — scoped folder SHA-256 duplicate detection, large-file review, audio playback and M4A trimming. Explicit confirmations for destructive operations. Limited contacts access is read-only; mutations require full permission. Calendar covers past two years/next year and excludes recurring, invited and read-only events. Folder scan caps at 5,000 files; file deletion may be permanent. Device QA and build pending.
+
+## Remaining quality gaps (audit before final)
+- Multiple named rules implemented in phase 3 (up to 50); device QA pending.
+- Exact video duplicate verification; current video detection samples frames and duration.
+- More precise video target-size encoding, richer before/after zoom and side-by-side playback.
+- More complete safe contact merge for complementary data, without losing labels, groups or account-specific fields; current merge only equivalent vCard records.
+- Real-device performance, matching accuracy, account permissions, file-provider behavior, data restoration and accessibility tests.
+- Device-bound encrypted archive is not a portable password-encrypted backup; VCF is portable but unencrypted.
 
 ## Phase 4 — v1.0.0
 Face ID, share extension, performance, accessibility, all 12 locales, final QA, and only then Apple/App Store workflows. Pending.
