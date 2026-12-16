@@ -1,5 +1,64 @@
 import SwiftUI
 import UIKit
+import UIKit.UIGestureRecognizerSubclass
+
+// Observe the same single touch as UIKit. Never synthesize a pan or commit
+// from a tap. The window stays fixed while the hosted card rotates.
+@MainActor
+private final class CardPan: UIPanGestureRecognizer {
+    private weak var finger: UITouch?
+    private weak var surface: UIWindow?
+    private var origin = CGPoint.zero
+    private var startTime: TimeInterval = 0
+    private(set) var duration: CGFloat = 0
+    private(set) var delta: CGPoint?
+    private(set) var peak: CGFloat = 0
+
+    override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent) {
+        if state == .possible, finger == nil, touches.count == 1,
+           let touch = touches.first, let window = view?.window {
+            finger = touch
+            surface = window
+            origin = touch.location(in: window)
+            startTime = touch.timestamp
+        } else {
+            surface = nil
+            delta = nil
+        }
+        super.touchesBegan(touches, with: event)
+    }
+    private func sample(_ touches: Set<UITouch>) {
+        guard let finger, touches.contains(finger), let surface, surface === view?.window else { return }
+        let point = finger.location(in: surface)
+        let x = point.x - origin.x
+        if abs(x) > abs(peak) { peak = x }
+        delta = CGPoint(x: x, y: point.y - origin.y)
+        duration = CGFloat(finger.timestamp - startTime)
+    }
+    override func touchesMoved(_ touches: Set<UITouch>, with event: UIEvent) {
+        sample(touches)
+        super.touchesMoved(touches, with: event)
+    }
+    override func touchesEnded(_ touches: Set<UITouch>, with event: UIEvent) {
+        sample(touches)
+        super.touchesEnded(touches, with: event)
+    }
+    override func reset() {
+        super.reset()
+        finger = nil
+        surface = nil
+        delta = nil
+        duration = 0
+        peak = 0
+    }
+    func stroke(in container: UIView) -> CGPoint {
+        let pan = translation(in: container)
+        guard let delta, abs(delta.x) >= 1.4 * abs(delta.y),
+              abs(pan.y) < 18 || abs(pan.x) >= abs(pan.y),
+              abs(pan.x) < 5 || delta.x * pan.x >= 0 else { return pan }
+        return delta
+    }
+}
 
 enum SwipeMotionAction: Hashable, CaseIterable {
     case keep, delete, favorite, unfavorite
@@ -34,6 +93,7 @@ final class SwipeFrameMetrics {
     func began() { panBegins += 1 }
     func blockedTransition() { transitionBlocked += 1 }
     func blockedPermission() { permissionBlocked += 1 }
+    var rawTiny = 0, rawLonger = 0, fullStrokeAccepted = 0
     var tiny = 0, medium = 0, long = 0, vertical = 0, recovered = 0
     var snapshotMax = 0, commitMax = 0, promotionMax = 0
     func tooShort(horizontal: Bool, distance: CGFloat) {
@@ -53,7 +113,7 @@ final class SwipeFrameMetrics {
         maxGap = max(maxGap, gap)
     }
     var report: String {
-        "Motion callback samples: \(samples), late: \(late), max gap: \(Int(maxGap * 1000)) ms\nPans: \(panBegins), committed: \(horizontalCommits), short: \(shortGestures), cancelled: \(cancelledGestures)\nBlocked by transition: \(transitionBlocked), permission: \(permissionBlocked), controllers created: \(controllerCreations)\nShort X (<18/18-39/40+ pt): \(tiny)/\(medium)/\(long), vertical: \(vertical), extra flicks: \(recovered)\nMax ms snapshot/commit/await promotion: \(snapshotMax)/\(commitMax)/\(promotionMax)"
+        "Motion callback samples: \(samples), late: \(late), max gap: \(Int(maxGap * 1000)) ms\nPans: \(panBegins), committed: \(horizontalCommits), short: \(shortGestures), cancelled: \(cancelledGestures)\nBlocked by transition: \(transitionBlocked), permission: \(permissionBlocked), controllers created: \(controllerCreations)\nShort X (<18/18-39/40+ pt): \(tiny)/\(medium)/\(long), vertical: \(vertical), extra flicks: \(recovered)\nMax ms snapshot/commit/await promotion: \(snapshotMax)/\(commitMax)/\(promotionMax)\nPan X <18 / raw X >=18 among those / accepted via raw: \(rawTiny)/\(rawLonger)/\(fullStrokeAccepted)"
     }
 }
 
@@ -185,7 +245,7 @@ final class NativeSwipeController<Content: View>: UIViewController, UIGestureRec
             feedback.widthAnchor.constraint(equalToConstant: 76),
             feedback.heightAnchor.constraint(equalToConstant: 76)
         ])
-        let pan = UIPanGestureRecognizer(target: self, action: #selector(drag(_:)))
+        let pan = CardPan(target: self, action: #selector(drag(_:)))
         pan.maximumNumberOfTouches = 1
         pan.cancelsTouchesInView = true
         pan.delaysTouchesBegan = false
@@ -301,11 +361,11 @@ final class NativeSwipeController<Content: View>: UIViewController, UIGestureRec
         }
         lastFrameTime = link.timestamp
     }
-    @objc private func drag(_ gesture: UIPanGestureRecognizer) {
+    @objc private func drag(_ gesture: CardPan) {
         guard !exiting else { return }
         switch gesture.state {
         case .began:
-            peakX = gesture.translation(in: view).x
+            peakX = gesture.stroke(in: view).x
             SwipeFrameMetrics.shared.began()
             let currentTransform = moving.layer.presentation()?.affineTransform() ?? moving.transform
             generation += 1
@@ -316,8 +376,9 @@ final class NativeSwipeController<Content: View>: UIViewController, UIGestureRec
             panning = true
             startFrameSampling()
             haptic.prepare()
+            fallthrough
         case .changed:
-            let p = gesture.translation(in: view)
+            let p = gesture.stroke(in: view)
             guard panning else { return }
             if abs(p.x) > abs(peakX) { peakX = p.x }
             let action = direction(p)
@@ -330,7 +391,7 @@ final class NativeSwipeController<Content: View>: UIViewController, UIGestureRec
         case .ended:
             guard panning else { return }
             panning = false
-            let p = gesture.translation(in: view)
+            let p = gesture.stroke(in: view)
             let v = gesture.velocity(in: view)
             let horizontal = abs(p.x) >= abs(p.y)
             let distance = horizontal ? abs(p.x) : abs(p.y)
@@ -339,14 +400,30 @@ final class NativeSwipeController<Content: View>: UIViewController, UIGestureRec
                 : distance > 24 && abs(v.y) > 650
             // Lift-off velocity may be zero. Use the whole stroke, including
             // travel before UIKit recognized the pan, and reject reversals.
-            let elapsed = CGFloat(ProcessInfo.processInfo.systemUptime - touchStart)
+            let elapsed = gesture.duration > 0 ? gesture.duration : CGFloat(ProcessInfo.processInfo.systemUptime - touchStart)
             let sustained = horizontal && distance >= max(18, threshold * 0.22)
                 && distance >= abs(p.y) * 1.4 && elapsed > 0 && elapsed <= 0.20
                 && distance >= elapsed * 300 && p.x * v.x >= 0
                 && (abs(peakX) < 10 || (p.x * peakX > 0 && distance + 6 >= abs(peakX)))
+            let smallPan = abs(gesture.translation(in: view).x) < 18 && horizontal
+            if smallPan {
+                SwipeFrameMetrics.shared.rawTiny += 1
+                if distance >= 18 { SwipeFrameMetrics.shared.rawLonger += 1 }
+            }
             let extra = sustained && !flick && distance < threshold
             if let action = direction(p), distance >= threshold || flick || sustained {
                 if allowed(action) {
+                    if horizontal && gesture.delta == p && distance >= 18 && distance < threshold {
+                        let peak = gesture.peak
+                        guard abs(peak) < 10 || (peak * p.x > 0 && distance + 6 >= abs(peak)) else {
+                            SwipeFrameMetrics.shared.tooShort(horizontal: true, distance: distance)
+                            springBack()
+                            return
+                        }
+                    }
+                    if smallPan && distance >= 18 {
+                        SwipeFrameMetrics.shared.fullStrokeAccepted += 1
+                    }
                     if extra { SwipeFrameMetrics.shared.recovered += 1 }
                     animate(action, velocity: v)
                 }
