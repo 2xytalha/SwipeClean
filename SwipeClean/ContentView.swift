@@ -2,6 +2,11 @@ import SwiftUI
 import Photos
 import UIKit
 
+private struct BurstGroup: Identifiable {
+    let id: String
+    let assets: [PHAsset]
+}
+
 struct ContentView: View {
     @ObservedObject var model: LibraryModel
     @Environment(\.scenePhase) private var scenePhase
@@ -18,6 +23,8 @@ struct ContentView: View {
     @State private var guide = false
     @State private var chooseMonth = false
     @State private var chooseAlbum = false
+    @State private var albumTools = false
+    @State private var burstPicker = false
     @AppStorage("SwipeClean.onboarding.v3") private var onboarded = false
     @AppStorage("SwipeClean.swipeGuide.v3") private var swipeGuided = false
     @State private var swipeGuide = false
@@ -42,7 +49,7 @@ struct ContentView: View {
                             } else if model.scanProgress != nil && model.filter.requiresScan {
                                 Spacer()
                                 ProgressView(value: model.scanProgress ?? 0)
-                                Text("Scanning local photos…").foregroundStyle(.secondary)
+                                Text("Scanning local media…").foregroundStyle(.secondary)
                                 Spacer()
                             } else {
                                 Spacer()
@@ -76,6 +83,29 @@ struct ContentView: View {
                 Button(album.title) { chooseAlbum = false; open(.all, album: album.id) }
             }.navigationTitle("Albums").toolbar { Button("Done") { chooseAlbum = false } } }
         }
+        .sheet(isPresented: $albumTools) { AlbumToolsView(model: model) }
+        .sheet(isPresented: $burstPicker) {
+            NavigationStack {
+                List {
+                    Button("All burst photos") { burstPicker = false; open(.bursts) }
+                    ForEach(burstGroups) { group in
+                        Button {
+                            burstPicker = false; open(.bursts, burst: group.id)
+                        } label: {
+                            HStack {
+                                if let first = group.assets.first {
+                                    AssetPreview(asset: first, thumbnail: true).frame(width: 64, height: 64).clipShape(RoundedRectangle(cornerRadius: 12))
+                                    VStack(alignment: .leading) {
+                                        if let date = first.creationDate { Text(date, style: .date) }
+                                        Text("\(group.assets.count) items").font(.caption).foregroundStyle(.secondary)
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }.navigationTitle("Burst photos").toolbar { Button("Done") { burstPicker = false } }
+            }
+        }
         .onChange(of: model.upcoming.map(\.localIdentifier), initial: true) { _, _ in CardImageCache.shared.preheat(model.upcoming) }
         .onAppear { model.protectFavorites = protectFavorites; if !onboarded { guide = true } }
         .onChange(of: protectFavorites) { _, value in model.protectFavorites = value }
@@ -100,10 +130,16 @@ struct ContentView: View {
         }
     }
 
-    private func open(_ filter: MediaFilter, month: String? = nil, album: String? = nil) {
-        model.select(filter, month: month, album: album)
+    private func open(_ filter: MediaFilter, month: String? = nil, album: String? = nil, burst: String? = nil) {
+        model.select(filter, month: month, album: album, burst: burst)
         if filter.requiresScan && !model.scanFinished { model.startScan() }
         tab = 1
+    }
+
+    private var burstGroups: [BurstGroup] {
+        Dictionary(grouping: model.assets.filter { $0.burstIdentifier != nil }, by: { $0.burstIdentifier ?? "" })
+            .map { BurstGroup(id: $0.key, assets: $0.value) }
+            .sorted { ($0.assets.first?.creationDate ?? .distantPast) > ($1.assets.first?.creationDate ?? .distantPast) }
     }
 
     private var landing: some View {
@@ -166,9 +202,10 @@ struct ContentView: View {
                 }
                 if let progress = model.scanProgress {
                     ProgressView(value: progress)
-                    Text("Scanning local photos…").font(.caption).foregroundStyle(.secondary)
+                    Text("Scanning local media…").font(.caption).foregroundStyle(.secondary)
                 } else if model.scanFinished {
                     Text("Analyzed \(model.scanResults.scanned) photos; \(model.scanResults.unavailable) unavailable").font(.caption).foregroundStyle(.secondary)
+                    Text("Analyzed \(model.scanResults.videoScanned) videos; \(model.scanResults.videoUnavailable) unavailable").font(.caption).foregroundStyle(.secondary)
                 }
                 LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 12) {
                     category(.similar, "photo.stack")
@@ -181,7 +218,11 @@ struct ContentView: View {
                     category(.accidental, "camera.metering.unknown")
                     category(.raw, "camera.aperture")
                     category(.livePhotos, "livephoto")
-                    category(.bursts, "square.stack")
+                    tile("Burst photos", icon: "square.stack", detail: Text("\(model.count(.bursts)) items")) { burstPicker = true }
+                    category(.closedEyes, "eye.slash")
+                    category(.similarVideos, "film.stack")
+                    category(.duplicateVideos, "rectangle.on.rectangle")
+                    tile("Album tools", icon: "folder.badge.plus", detail: Text("Organize photos")) { albumTools = true }
                     category(.large, "externaldrive")
                     category(.screenshots, "iphone")
                     category(.recordings, "record.circle")
@@ -326,7 +367,7 @@ struct ContentView: View {
                     Link(destination: URL(string: "https://talhaates.qd.je")!) {
                         Label("Website", systemImage: "globe")
                     }
-                    LabeledContent("Version", value: Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "0.2.0")
+                    LabeledContent("Version", value: Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "0.3.0")
                 }
                 Section("Privacy") {
                     Text("No account, ads or analytics. Your media stays in your photo library. iCloud previews may download through Apple Photos.")

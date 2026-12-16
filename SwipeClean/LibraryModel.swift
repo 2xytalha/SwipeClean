@@ -2,7 +2,7 @@ import SwiftUI
 import Photos
 
 enum MediaFilter: String, CaseIterable, Identifiable {
-    case all, photos, videos, screenshots, recordings, similar, duplicates, blurry, dark, overexposed, bestShots, editedSimilar, accidental, raw, livePhotos, bursts, large
+    case all, photos, videos, screenshots, recordings, similar, duplicates, blurry, dark, overexposed, bestShots, editedSimilar, accidental, raw, livePhotos, bursts, closedEyes, similarVideos, duplicateVideos, large
     var id: String { rawValue }
     var title: LocalizedStringKey {
         switch self {
@@ -22,12 +22,15 @@ enum MediaFilter: String, CaseIterable, Identifiable {
         case .raw: "RAW photos"
         case .livePhotos: "Live Photos"
         case .bursts: "Burst photos"
+        case .closedEyes: "Possible closed eyes"
+        case .similarVideos: "Similar videos"
+        case .duplicateVideos: "Possible duplicate videos"
         case .large: "Large files"
         }
     }
     var requiresScan: Bool {
         switch self {
-        case .similar, .duplicates, .blurry, .dark, .overexposed, .bestShots, .editedSimilar, .accidental, .raw: true
+        case .similar, .duplicates, .blurry, .dark, .overexposed, .bestShots, .editedSimilar, .accidental, .raw, .closedEyes, .similarVideos, .duplicateVideos: true
         default: false
         }
     }
@@ -41,7 +44,7 @@ enum MediaFilter: String, CaseIterable, Identifiable {
         case .large: MediaSizing.estimate(asset) >= 50_000_000
         case .livePhotos: asset.mediaSubtypes.contains(.photoLive)
         case .bursts: asset.burstIdentifier != nil || asset.representsBurst
-        case .similar, .duplicates, .blurry, .dark, .overexposed, .bestShots, .editedSimilar, .accidental, .raw: false
+        case .similar, .duplicates, .blurry, .dark, .overexposed, .bestShots, .editedSimilar, .accidental, .raw, .closedEyes, .similarVideos, .duplicateVideos: false
         }
     }
 }
@@ -78,7 +81,8 @@ final class LibraryModel: ObservableObject {
     @Published var authorization = PHPhotoLibrary.authorizationStatus(for: .readWrite)
     @Published private(set) var assets: [PHAsset] = []
     @Published private(set) var decisions: [Decision] = []
-    @Published var filter: MediaFilter = .all { didSet { rebuildQueue() } }
+    @Published var filter: MediaFilter = .all { didSet { if filter != .bursts { burstID = nil }; rebuildQueue() } }
+    @Published private(set) var burstID: String?
     @Published var month: String? = nil { didSet { rebuildQueue() } }
     @Published var order: MediaOrder = .newest {
         didSet {
@@ -128,6 +132,9 @@ final class LibraryModel: ObservableObject {
         case .editedSimilar: scanResults.editedSimilar.contains(asset.localIdentifier)
         case .accidental: scanResults.accidental.contains(asset.localIdentifier)
         case .raw: scanResults.raw.contains(asset.localIdentifier)
+        case .closedEyes: scanResults.closedEyes.contains(asset.localIdentifier)
+        case .similarVideos: scanResults.similarVideos.contains(asset.localIdentifier)
+        case .duplicateVideos: scanResults.duplicateVideos.contains(asset.localIdentifier)
         default: category.matches(asset)
         }
     }
@@ -148,7 +155,8 @@ final class LibraryModel: ObservableObject {
             rebuildPending()
         } catch { self.error = error.localizedDescription }
     }
-    func select(_ category: MediaFilter, month: String? = nil, album: String? = nil) {
+    func select(_ category: MediaFilter, month: String? = nil, album: String? = nil, burst: String? = nil) {
+        burstID = burst
         albumMembers = []
         if let album, let collection = PHAssetCollection.fetchAssetCollections(withLocalIdentifiers: [album], options: nil).firstObject {
             PHAsset.fetchAssets(in: collection, options: nil).enumerateObjects { item, _, _ in self.albumMembers.insert(item.localIdentifier) }
@@ -161,31 +169,54 @@ final class LibraryModel: ObservableObject {
         guard authorized, scanTask == nil else { return }
         scanProgress = 0
         scanFinished = false
+        scanResults = SmartResults()
+        rebuildQueue()
+        let scannedIDs = assets.map(\.localIdentifier)
         let images = assets.filter { $0.mediaType == .image }
+        let videos = assets.filter { $0.mediaType == .video }
+        let photoWeight = videos.isEmpty ? 1.0 : (images.isEmpty ? 0.0 : 0.65)
         scanTask = Task {
             let worker = Task.detached(priority: .utility) {
-                await SmartScanner.analyze(images) { progress in
-                    await MainActor.run { self.scanProgress = progress }
+                let photos = await SmartScanner.analyze(images) { progress in
+                    await MainActor.run { self.scanProgress = progress * photoWeight }
+                }
+                return await VideoSimilarity.scan(videos, into: photos) { progress in
+                    await MainActor.run { self.scanProgress = photoWeight + (1 - photoWeight) * progress }
                 }
             }
             let result = await worker.value
             scanResults = result
             scanProgress = nil
-            scanFinished = true
+            scanFinished = authorized && assets.map(\.localIdentifier) == scannedIDs
             scanTask = nil
+            if !scanFinished { scanResults = SmartResults() }
             rebuildQueue()
         }
     }
     private func rebuildQueue() {
         let matches = assets.filter { self.matches($0, filter) &&
             (month == nil || monthByID[$0.localIdentifier] == month) &&
-            (albumID == nil || albumMembers.contains($0.localIdentifier)) }
+            (albumID == nil || albumMembers.contains($0.localIdentifier)) &&
+            (burstID == nil || $0.burstIdentifier == burstID) }
         switch order {
         case .newest: filtered = matches
         case .oldest: filtered = Array(matches.reversed())
         case .random:
             filtered = matches.sorted {
                 (randomRanks[$0.localIdentifier] ?? 0) < (randomRanks[$1.localIdentifier] ?? 0)
+            }
+        }
+        if filter == .similar || filter == .bestShots || filter == .editedSimilar {
+            let positions = Dictionary(uniqueKeysWithValues: filtered.enumerated().map { ($0.element.localIdentifier, $0.offset) })
+            var first: [String: Int] = [:]
+            for asset in filtered { let id = asset.localIdentifier; let group = scanResults.groupByID[id] ?? id; first[group] = min(first[group] ?? Int.max, positions[id] ?? 0) }
+            filtered.sort { a, b in
+                let ag = scanResults.groupByID[a.localIdentifier] ?? a.localIdentifier
+                let bg = scanResults.groupByID[b.localIdentifier] ?? b.localIdentifier
+                if ag != bg { return (first[ag] ?? 0) < (first[bg] ?? 0) }
+                let ab = scanResults.bestShots.contains(a.localIdentifier), bb = scanResults.bestShots.contains(b.localIdentifier)
+                if ab != bb { return ab }
+                return (positions[a.localIdentifier] ?? 0) < (positions[b.localIdentifier] ?? 0)
             }
         }
         remaining = ArraySlice(filtered.filter { !decisionIDs.contains($0.localIdentifier) })
@@ -234,7 +265,9 @@ final class LibraryModel: ObservableObject {
         var items: [PHAsset] = []
         items.reserveCapacity(result.count)
         result.enumerateObjects { asset, _, _ in items.append(asset) }
+        let changed = assets.map(\.localIdentifier) != items.map(\.localIdentifier)
         assets = items
+        if changed && scanTask == nil { scanFinished = false; scanResults = SmartResults() }
         favoriteOverrides = [:]
         var userAlbums: [AlbumEntry] = []
         PHAssetCollection.fetchAssetCollections(with: .album, subtype: .any, options: nil).enumerateObjects { collection, _, _ in

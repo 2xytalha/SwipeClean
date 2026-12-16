@@ -1,12 +1,23 @@
-# Dustlet development
+# Dustlet development — source of truth
 
-Bundle ID com.talhaates.dustlet · iOS 18+ · unsigned builds until phase 4. No migration.
+- Bundle ID: com.talhaates.dustlet. iOS 18+. Soft Indigo / Dust D.
+- No legacy migration; old SwipeClean releases retained.
+- One substantial version per phase, no incremental public releases. Group changes into one commit where practical.
+- English and Turkish during phases 1–3; retain existing translations, finish all 12 languages and RTL QA in phase 4.
+- Unsigned device IPA only; no simulator, Apple Distribution, TestFlight or App Store setup until phase 4.
+- Prereleases use dustlet-v tags; never replace old artifacts or change the old SwipeClean latest release.
+- Do not claim successful build or real-device testing until verified. No automated destructive operations.
+- Record each phase's implemented features, limitations and QA here to reduce chat context.
 
-1. Foundation and Media Intelligence (12 features)
-2. Media Studio and Personal Intelligence (15 features)
-3. People, Life and Files (15 features)
-4. Security and Extensions (2 features), QA and App Store readiness.
+## Phase 1 — v0.3.0
+Implemented initial versions of all 12 selected features: Vision similarity, best shot, possible closed eyes, exposure, accidental shots, edited-copy suggestions, similar/possible duplicate videos, still copy from Live Photo, burst groups, RAW review/export, empty-album removal, swipe into albums.
+Local image/video comparisons are bounded, heuristics may miss or misclassify. Album deletion requires full permission and revalidation. Live Photo conversion saves a new still, original kept. On-device validation pending.
 
-v0.2.0 Phase 1 checkpoint: Vision similarity (bounded candidate window), best-shot recommendations, possible cropped/edited copies, accidental-shot heuristic, RAW/Live Photo/burst review filters. Prior exposure filters retained. No automatic deletion. Pending: video similarity, eye closure, Live Photo conversion, album management and real-device validation.
+## Phase 2 — v0.4.0
+Media Studio (10 tools) and Personal Intelligence (5 features). Pending.
 
-Dustlet test releases use separate dustlet-v tags, marked prerelease and not latest, leaving the old SwipeClean release and source intact.
+## Phase 3 — v0.5.0
+People (8), Calendar/Reminders (4), Files/Audio (3). Pending.
+
+## Phase 4 — v1.0.0
+Face ID, share extension, performance, accessibility, all 12 locales, final QA, and only then Apple/App Store workflows. Pending.

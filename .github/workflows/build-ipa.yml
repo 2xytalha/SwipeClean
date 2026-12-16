@@ -55,7 +55,7 @@ jobs:
           asset="Dustlet-v${version}-unsigned.ipa"
           cp Dustlet-unsigned.ipa "$asset"
           if gh release view "$tag" >/dev/null 2>&1; then
-            echo "Release already exists; refusing to overwrite a versioned IPA"
-            exit 1
+            echo "Release already exists; preserving immutable versioned IPA"
+            exit 0
           fi
-          gh release create "$tag" "$asset" --target "$GITHUB_SHA" --title "Dustlet v${version} — Test build" --notes-file docs/dustlet-v0.2.0.md --prerelease --latest=false
+          gh release create "$tag" "$asset" --target "$GITHUB_SHA" --title "Dustlet v${version} — Test build" --notes-file "docs/dustlet-v${version}.md" --prerelease --latest=false

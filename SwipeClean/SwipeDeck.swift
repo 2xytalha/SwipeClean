@@ -16,6 +16,7 @@ struct SwipeDeck: View {
     @State private var burst = false
     @State private var preview = false
     @State private var compress = false
+    @State private var mediaActions = false
     @State private var sourceNames: [String] = []
 
     private enum Action {
@@ -49,6 +50,7 @@ struct SwipeDeck: View {
                             if model.favorite(asset) { Image(systemName: "heart.fill").foregroundStyle(.pink) }
                             Spacer()
                             if asset.mediaType == .video { Text(Duration.seconds(asset.duration).formatted(.time(pattern: .minuteSecond))) }
+                            if model.scanResults.bestShots.contains(asset.localIdentifier) { Image(systemName: "star.fill").foregroundStyle(.yellow) }
                         }
                         if let date = asset.creationDate { Text(date, format: .dateTime.day().month().year()).font(.headline) }
                         Text("≈ \(MediaSizing.format(MediaSizing.estimate(asset)))").font(.caption)
@@ -114,7 +116,11 @@ struct SwipeDeck: View {
                 control("arrow.up.left.and.arrow.down.right", "Full screen", .secondary) { preview = true }
                 control("checkmark", "Keep", Color.accentColor, prominent: true) { perform(.keep) }
             }.frame(maxWidth: .infinity).environment(\.layoutDirection, .leftToRight).disabled(committing)
+            if asset.mediaSubtypes.contains(.photoLive) || model.scanResults.raw.contains(asset.localIdentifier) {
+                Button { mediaActions = true } label: { Label("Media actions", systemImage: "ellipsis.circle").font(.subheadline) }.disabled(committing)
+            }
         }
+        .sheet(isPresented: $mediaActions) { MediaActionsView(asset: asset, model: model) }
         .fullScreenCover(isPresented: $preview) { ZoomPreview(asset: asset) }
         .sheet(isPresented: $compress) {
             CompressionView(asset: asset, canRemoveOriginal: !(model.protectFavorites && model.favorite(asset))) { removeOriginal in

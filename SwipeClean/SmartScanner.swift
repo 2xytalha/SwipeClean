@@ -3,6 +3,7 @@ import Photos
 import UIKit
 import CryptoKit
 import Vision
+import AVFoundation
 import UniformTypeIdentifiers
 
 struct AlbumEntry: Identifiable { let id: String; let title: String }
@@ -40,6 +41,12 @@ struct SmartResults {
     var editedSimilar = Set<String>()
     var accidental = Set<String>()
     var raw = Set<String>()
+    var closedEyes = Set<String>()
+    var similarVideos = Set<String>()
+    var duplicateVideos = Set<String>()
+    var videoScanned = 0
+    var videoUnavailable = 0
+    var groupByID: [String: String] = [:]
     var scanned = 0
     var unavailable = 0
 }
@@ -80,9 +87,9 @@ enum SmartScanner {
             if PHAssetResource.assetResources(for: asset).contains(where: { UTType($0.uniformTypeIdentifier)?.conforms(to: .rawImage) == true }) {
                 results.raw.insert(id)
             }
-            let sample: (UInt64, String, Double, Double, Double, VNFeaturePrintObservation?)? = autoreleasepool {
+            let sample: (UInt64, String, Double, Double, Double, VNFeaturePrintObservation?, Bool)? = autoreleasepool {
                 var image: UIImage?
-                manager.requestImage(for: asset, targetSize: CGSize(width: 224, height: 224), contentMode: .aspectFit, options: options) { value, _ in image = value }
+                manager.requestImage(for: asset, targetSize: CGSize(width: 384, height: 384), contentMode: .aspectFit, options: options) { value, _ in image = value }
                 guard let cg = image?.cgImage else { return nil }
                 let w = 64, h = 64
                 var bytes = [UInt8](repeating: 0, count: w*h)
@@ -110,10 +117,11 @@ enum SmartScanner {
                 let handler = VNImageRequestHandler(cgImage: cg, options: [:])
                 let observation: VNFeaturePrintObservation?
                 do { try handler.perform([request]); observation = request.results?.first } catch { observation = nil }
-                return (hash, "\(asset.pixelWidth)x\(asset.pixelHeight):"+fingerprint, sq/n - pow(sum/n,2), darkFraction, brightFraction, observation)
+                return (hash, "\(asset.pixelWidth)x\(asset.pixelHeight):"+fingerprint, sq/n - pow(sum/n,2), darkFraction, brightFraction, observation, EyeAssessment.possiblyClosed(cg))
             }
-            if let (hash, key, sharpness, darkFraction, brightFraction, observation) = sample {
+            if let (hash, key, sharpness, darkFraction, brightFraction, observation, closedEyes) = sample {
                 results.scanned += 1
+                if closedEyes && !asset.mediaSubtypes.contains(.photoScreenshot) { results.closedEyes.insert(id) }
                 let ratio = Double(asset.pixelWidth) / Double(max(1, asset.pixelHeight))
                 let megapixels = Double(asset.pixelWidth) * Double(asset.pixelHeight) / 1_000_000
                 scores[id] = log1p(max(0, sharpness)) + 0.25 * log1p(megapixels) - 3 * (darkFraction + brightFraction) + (asset.isFavorite ? 3 : 0)
@@ -156,7 +164,7 @@ enum SmartScanner {
             if index % 200 == 0 { await progress(Double(index + 1) / Double(max(1,assets.count))) }
         }
         var groups: [String: [String]] = [:]
-        for id in results.similar { groups[root(id), default: []].append(id) }
+        for id in results.similar { let group = root(id); groups[group, default: []].append(id); results.groupByID[id] = group }
         for group in groups.values where group.count > 1 {
             if let best = group.sorted(by: {
                 let a = scores[$0] ?? 0, b = scores[$1] ?? 0
@@ -165,5 +173,114 @@ enum SmartScanner {
         }
         await progress(1)
         return results
+    }
+}
+
+private enum EyeAssessment {
+    // Two reliable eye landmark contours, normalized for face size and rotation.
+    static func possiblyClosed(_ image: CGImage) -> Bool {
+        let request = VNDetectFaceLandmarksRequest()
+        do { try VNImageRequestHandler(cgImage: image, options: [:]).perform([request]) }
+        catch { return false }
+        let width = CGFloat(image.width), height = CGFloat(image.height)
+        for face in request.results ?? [] {
+            let w = face.boundingBox.width * width, h = face.boundingBox.height * height
+            guard face.confidence >= 0.7, w >= 70, h >= 70,
+                  let left = face.landmarks?.leftEye, let right = face.landmarks?.rightEye,
+                  let a = openness(left, width: w, height: h),
+                  let b = openness(right, width: w, height: h) else { continue }
+            if a < 0.15 && b < 0.15 { return true }
+        }
+        return false
+    }
+    private static func openness(_ eye: VNFaceLandmarkRegion2D, width: CGFloat, height: CGFloat) -> CGFloat? {
+        let pts = eye.normalizedPoints.map { CGPoint(x: $0.x * width, y: $0.y * height) }
+        guard pts.count >= 4 else { return nil }
+        var longest: CGFloat = 0, axis = CGPoint.zero
+        for a in pts { for b in pts {
+            let dx = b.x - a.x, dy = b.y - a.y
+            let distance = hypot(dx, dy)
+            if distance > longest { longest = distance; axis = CGPoint(x: dx, y: dy) }
+        }}
+        guard longest >= 6 else { return nil }
+        let projections = pts.map { (-axis.y * $0.x + axis.x * $0.y) / longest }
+        guard let lo = projections.min(), let hi = projections.max() else { return nil }
+        return (hi - lo) / longest
+    }
+}
+
+enum VideoSimilarity {
+    private struct Sample {
+        let id: String
+        let duration: Double
+        let frames: [UInt64]
+    }
+    static func scan(_ videos: [PHAsset], into initial: SmartResults, progress: @escaping (Double) async -> Void) async -> SmartResults {
+        var result = initial
+        // Limit candidate comparisons by duration and bounded windows; no iCloud downloads.
+        var buckets: [Int: [Sample]] = [:]
+        for (index, video) in videos.enumerated() {
+            if Task.isCancelled { break }
+            if video.duration >= 0.5, let hashes = await sample(video), hashes.count == 3 {
+                result.videoScanned += 1
+                let item = Sample(id: video.localIdentifier, duration: video.duration, frames: hashes)
+                let bucket = Int((log(max(0.5, video.duration)) * 12).rounded(.down))
+                for key in (bucket - 1)...(bucket + 1) {
+                    for other in buckets[key, default: []].suffix(64) {
+                        guard abs(item.duration - other.duration) <= max(0.15, min(item.duration, other.duration) * 0.08) else { continue }
+                        let distances = zip(item.frames, other.frames).map { ($0.0 ^ $0.1).nonzeroBitCount }
+                        if distances.allSatisfy({ $0 <= 7 }) {
+                            result.similarVideos.insert(item.id); result.similarVideos.insert(other.id)
+                        }
+                        if distances.allSatisfy({ $0 <= 1 }), abs(item.duration - other.duration) <= 0.2 {
+                            result.duplicateVideos.insert(item.id); result.duplicateVideos.insert(other.id)
+                        }
+                    }
+                }
+                buckets[bucket, default: []].append(item)
+                if buckets[bucket, default: []].count > 64 { buckets[bucket]?.removeFirst() }
+            } else { result.videoUnavailable += 1 }
+            if index % 10 == 0 { await progress(Double(index + 1) / Double(max(1, videos.count))) }
+        }
+        await progress(1)
+        return result
+    }
+    private static func sample(_ video: PHAsset) async -> [UInt64]? {
+        let asset: AVAsset? = await withCheckedContinuation { continuation in
+            let options = PHVideoRequestOptions()
+            options.isNetworkAccessAllowed = false
+            PHImageManager.default().requestAVAsset(forVideo: video, options: options) { asset, _, _ in
+                continuation.resume(returning: asset)
+            }
+        }
+        guard let asset else { return nil }
+        let generator = AVAssetImageGenerator(asset: asset)
+        generator.appliesPreferredTrackTransform = true
+        generator.maximumSize = CGSize(width: 128, height: 128)
+        generator.requestedTimeToleranceBefore = CMTime(seconds: 0.12, preferredTimescale: 600)
+        generator.requestedTimeToleranceAfter = CMTime(seconds: 0.12, preferredTimescale: 600)
+        var hashes: [UInt64] = []
+        for fraction in [0.15, 0.5, 0.85] {
+            do {
+                let frame = try await generator.image(at: CMTime(seconds: video.duration * fraction, preferredTimescale: 600)).image
+                guard let hash = hash(frame) else { return nil }
+                hashes.append(hash)
+            } catch { return nil }
+        }
+        return hashes
+    }
+    private static func hash(_ image: CGImage) -> UInt64? {
+        var pixels = [UInt8](repeating: 0, count: 72)
+        let ok = pixels.withUnsafeMutableBytes { ptr -> Bool in
+            guard let ctx = CGContext(data: ptr.baseAddress, width: 9, height: 8, bitsPerComponent: 8, bytesPerRow: 9, space: CGColorSpaceCreateDeviceGray(), bitmapInfo: CGImageAlphaInfo.none.rawValue) else { return false }
+            ctx.draw(image, in: CGRect(x: 0, y: 0, width: 9, height: 8))
+            return true
+        }
+        guard ok else { return nil }
+        var value: UInt64 = 0
+        for y in 0..<8 { for x in 0..<8 {
+            if pixels[y*9+x] > pixels[y*9+x+1] { value |= UInt64(1) << (y*8+x) }
+        }}
+        return value
     }
 }
