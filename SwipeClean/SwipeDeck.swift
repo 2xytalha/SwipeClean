@@ -20,13 +20,14 @@ struct SwipeDeck: View {
     @State private var preview = false
     @State private var compress = false
     @State private var mediaActions = false
-    @State private var sourceNames: [String] = []
-    @State private var hasRaw = false
-    @State private var markAllowed = false
+    @AppStorage("Dustlet.autoLoadCloudPreviews") private var autoLoadCloudPreviews = true
     @StateObject private var motion = SwipeMotionDriver()
 
     private typealias Action = SwipeMotionAction
-    private var canDelete: Bool { ready && markAllowed }
+    private var previewReady: Bool {
+        ready || CardImageCache.shared.cachedPreview(asset, allowNetwork: autoLoadCloudPreviews) != nil
+    }
+    private var canDelete: Bool { previewReady && model.canMark(asset) }
     var body: some View {
         VStack(spacing: 10) {
             ZStack {
@@ -59,7 +60,7 @@ struct SwipeDeck: View {
                 control("xmark", "Delete", .red, prominent: true) { perform(.delete) }.disabled(!canDelete)
                 control("arrow.uturn.backward", "Undo", .secondary) { model.undo() }.disabled(model.decisions.isEmpty)
                 if model.filter == .large {
-                    control("arrow.down.right.and.arrow.up.left", "Compress", .secondary) { compress = true }.disabled(!ready || asset.mediaSubtypes.contains(.photoLive))
+                    control("arrow.down.right.and.arrow.up.left", "Compress", .secondary) { compress = true }.disabled(!previewReady || asset.mediaSubtypes.contains(.photoLive))
                 }
                 control("arrow.up.left.and.arrow.down.right", "Full screen", .secondary) { preview = true }
                 control("checkmark", "Keep", Color.accentColor, prominent: true) { perform(.keep) }
@@ -79,71 +80,22 @@ struct SwipeDeck: View {
                 model.reload()
             }
         }
-        .task(id: CardImageCache.revisionKey(asset)) {
-            markAllowed = model.canMark(asset)
-            let current = asset
-            let metadata = await Task.detached(priority: .utility) {
-                let albums = PHAssetCollection.fetchAssetCollectionsContaining(current, with: .album, options: nil)
-                var names: [String] = []
-                albums.enumerateObjects { album, _, _ in if let name = album.localizedTitle { names.append(name) } }
-                let raw = PHAssetResource.assetResources(for: current).contains { UTType($0.uniformTypeIdentifier)?.conforms(to: .rawImage) == true }
-                return (Array(Set(names)).sorted(), raw)
-            }.value
-            guard !Task.isCancelled else { return }
-            sourceNames = metadata.0; hasRaw = metadata.1
-        }
-        .onChange(of: model.pending.count) { _, _ in markAllowed = model.canMark(asset) }
-        .onChange(of: model.scanFinished) { _, _ in markAllowed = model.canMark(asset) }
-        .onChange(of: model.scanProgress == nil) { _, _ in markAllowed = model.canMark(asset) }
-        .onChange(of: model.protectFavorites) { _, _ in markAllowed = model.canMark(asset) }
-        .onChange(of: model.favorite(asset)) { _, _ in markAllowed = model.canMark(asset) }
-    }
-    private var cardActions: some View {
-        HStack(spacing: 8) {
-            if ready && !markAllowed {
-                Image(systemName: "lock.shield").font(.caption.weight(.semibold)).padding(10)
-                    .background(.black.opacity(0.65), in: Circle()).foregroundStyle(.white)
-                    .accessibilityLabel("Protected from marking")
-            }
-            if asset.mediaSubtypes.contains(.photoLive) || hasRaw {
-                Button { mediaActions = true } label: {
-                    Image(systemName: "ellipsis.circle.fill").font(.title2).foregroundStyle(.white)
-                        .padding(8).background(.black.opacity(0.55), in: Circle())
-                }.buttonStyle(.plain).accessibilityLabel("Media actions").disabled(committing)
-            }
-        }.padding(12)
     }
     private var renderKey: String {
-        [CardImageCache.revisionKey(asset), String(ready), String(markAllowed), String(model.favorite(asset)), String(model.scanResults.bestShots.contains(asset.localIdentifier)), String(autoplay), String(burst), String(hasRaw), String(committing), sourceNames.joined(separator: "|"), locale.identifier, String(describing: colorScheme), String(describing: layoutDirection), String(describing: dynamicType), String(reduceMotion)].joined(separator: ";")
+        [CardImageCache.revisionKey(asset), String(previewReady), String(model.canMark(asset)), String(model.favorite(asset)), String(model.scanResults.bestShots.contains(asset.localIdentifier)), String(autoplay), String(burst), String(committing), locale.identifier, String(describing: colorScheme), String(describing: layoutDirection), String(describing: dynamicType), String(reduceMotion)].joined(separator: ";")
     }
     private var frontCard: some View {
                 ZStack(alignment: .bottomLeading) {
                     AssetPreview(asset: asset, cardMode: true, autoplay: autoplay, onReady: { ready = $0 })
                     LinearGradient(colors: [.clear, .black.opacity(0.8)], startPoint: .center, endPoint: .bottom).allowsHitTesting(false)
-                    VStack(alignment: .leading, spacing: 4) {
-                        HStack {
-                            Image(systemName: asset.mediaType == .video ? "video.fill" : "photo.fill")
-                            if model.favorite(asset) { Image(systemName: "heart.fill").foregroundStyle(.pink) }
-                            Spacer()
-                            if asset.mediaType == .video { Text(Duration.seconds(asset.duration).formatted(.time(pattern: .minuteSecond))) }
-                            if model.scanResults.bestShots.contains(asset.localIdentifier) { Image(systemName: "star.fill").foregroundStyle(.yellow) }
-                        }
-                        if let date = asset.creationDate { Text(date, format: .dateTime.day().month().year()).font(.headline) }
-                        Text("≈ \(MediaSizing.format(MediaSizing.estimate(asset)))").font(.caption)
-                        if !sourceNames.isEmpty {
-                            Label(sourceNames.joined(separator: " · "), systemImage: "folder").font(.caption2).lineLimit(1)
-                        } else if asset.mediaSubtypes.contains(.photoScreenshot) {
-                            Label("Screenshots", systemImage: "iphone").font(.caption2)
-                        } else if asset.mediaSubtypes.contains(.videoScreenRecording) {
-                            Label("Screen recordings", systemImage: "record.circle").font(.caption2)
-                        } else if asset.sourceType.contains(.typeiTunesSynced) {
-                            Label("Synced media", systemImage: "arrow.triangle.2.circlepath").font(.caption2)
-                        } else if asset.sourceType.contains(.typeCloudShared) {
-                            Label("Shared library", systemImage: "person.2").font(.caption2)
-                        } else {
-                            Label("Photo library", systemImage: "photo.on.rectangle").font(.caption2)
-                        }
-                    }.padding(16).foregroundStyle(.white).allowsHitTesting(false)
+                    SwipeCardMetadata(
+                        asset: asset,
+                        favorite: model.favorite(asset),
+                        bestShot: model.scanResults.bestShots.contains(asset.localIdentifier),
+                        protected: previewReady && !model.canMark(asset),
+                        committing: committing,
+                        mediaActions: { mediaActions = true }
+                    ).id(CardImageCache.revisionKey(asset))
                     if burst && !reduceMotion {
                         ForEach(0..<8) { i in
                             Image(systemName: "heart.fill").font(.title2).foregroundStyle(.pink)
@@ -154,14 +106,13 @@ struct SwipeDeck: View {
                 }
                 .clipShape(RoundedRectangle(cornerRadius: 26))
                 .overlay { RoundedRectangle(cornerRadius: 26).strokeBorder(.white.opacity(0.12)).allowsHitTesting(false) }
-                .overlay(alignment: .topTrailing) { cardActions }
 
     }
     private func canPerform(_ action: Action) -> Bool {
         guard !committing, model.remaining.first?.localIdentifier == asset.localIdentifier else { return false }
         switch action {
         case .keep: return model.authorized && !model.deleting
-        case .delete: return canDelete && model.canMark(asset)
+        case .delete: return previewReady && model.canMark(asset)
         case .favorite: return !model.favoriteBusy && !model.favorite(asset)
         case .unfavorite: return !model.favoriteBusy && model.favorite(asset)
         }
@@ -198,6 +149,88 @@ struct SwipeDeck: View {
         }.buttonStyle(.plain).accessibilityLabel(Text(label))
     }
 }
+// Metadata updates stay inside this hosted subview. They must never replace
+// the gesture controller's root view or participate in swipe eligibility.
+private struct SwipeCardMetadata: View {
+    let asset: PHAsset
+    let favorite: Bool
+    let bestShot: Bool
+    let protected: Bool
+    let committing: Bool
+    let mediaActions: () -> Void
+    @State private var sourceNames: [String] = []
+    @State private var hasRaw = false
+
+    var body: some View {
+        ZStack(alignment: .bottomLeading) {
+            VStack(alignment: .leading, spacing: 4) {
+                HStack {
+                    Image(systemName: asset.mediaType == .video ? "video.fill" : "photo.fill")
+                    if favorite { Image(systemName: "heart.fill").foregroundStyle(.pink) }
+                    Spacer()
+                    if asset.mediaType == .video { Text(Duration.seconds(asset.duration).formatted(.time(pattern: .minuteSecond))) }
+                    if bestShot { Image(systemName: "star.fill").foregroundStyle(.yellow) }
+                }
+                if let date = asset.creationDate { Text(date, format: .dateTime.day().month().year()).font(.headline) }
+                Text("≈ \(MediaSizing.format(MediaSizing.estimate(asset)))").font(.caption)
+                sourceLabel.font(.caption2).lineLimit(1)
+            }.padding(16).foregroundStyle(.white).allowsHitTesting(false)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)
+        .overlay(alignment: .topTrailing) {
+            HStack(spacing: 8) {
+                if protected {
+                    Image(systemName: "lock.shield").font(.caption.weight(.semibold)).padding(10)
+                        .background(.black.opacity(0.65), in: Circle()).foregroundStyle(.white)
+                        .accessibilityLabel("Protected from marking")
+                        .allowsHitTesting(false)
+                }
+                if asset.mediaSubtypes.contains(.photoLive) || hasRaw {
+                    Button(action: mediaActions) {
+                        Image(systemName: "ellipsis.circle.fill").font(.title2).foregroundStyle(.white)
+                            .padding(8).background(.black.opacity(0.55), in: Circle())
+                    }.buttonStyle(.plain).accessibilityLabel("Media actions").disabled(committing)
+                }
+            }.padding(12)
+        }
+        .task(id: CardImageCache.revisionKey(asset)) {
+            // Avoid creating PhotoKit metadata jobs for cards passed immediately.
+            do { try await Task.sleep(for: .milliseconds(250)) } catch { return }
+            let current = asset
+            let worker = Task.detached(priority: .utility) {
+                guard !Task.isCancelled else { return ([String](), false) }
+                let albums = PHAssetCollection.fetchAssetCollectionsContaining(current, with: .album, options: nil)
+                var names: [String] = []
+                albums.enumerateObjects { album, _, stop in
+                    if Task.isCancelled { stop.pointee = true; return }
+                    if let name = album.localizedTitle { names.append(name) }
+                }
+                guard !Task.isCancelled else { return ([String](), false) }
+                let raw = PHAssetResource.assetResources(for: current).contains { UTType($0.uniformTypeIdentifier)?.conforms(to: .rawImage) == true }
+                return (Array(Set(names)).sorted(), raw)
+            }
+            let metadata = await withTaskCancellationHandler(operation: { await worker.value }, onCancel: { worker.cancel() })
+            guard !Task.isCancelled else { return }
+            sourceNames = metadata.0; hasRaw = metadata.1
+        }
+    }
+    @ViewBuilder private var sourceLabel: some View {
+        if !sourceNames.isEmpty {
+            Label(sourceNames.joined(separator: " · "), systemImage: "folder")
+        } else if asset.mediaSubtypes.contains(.photoScreenshot) {
+            Label("Screenshots", systemImage: "iphone")
+        } else if asset.mediaSubtypes.contains(.videoScreenRecording) {
+            Label("Screen recordings", systemImage: "record.circle")
+        } else if asset.sourceType.contains(.typeiTunesSynced) {
+            Label("Synced media", systemImage: "arrow.triangle.2.circlepath")
+        } else if asset.sourceType.contains(.typeCloudShared) {
+            Label("Shared library", systemImage: "person.2")
+        } else {
+            Label("Photo library", systemImage: "photo.on.rectangle")
+        }
+    }
+}
+
 private struct NextSwipeCard: View {
     let asset: PHAsset
     var body: some View {

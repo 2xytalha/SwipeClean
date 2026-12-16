@@ -65,3 +65,6 @@ Native UIKit swipe motion layer: stable hosted card content, UIPanGestureRecogni
 
 ## v0.5.13
 Fix rolling preview starvation after memory eviction, expand bounded window to 16, separate transient eviction and real failure, request deadlines, release delivered callbacks/obsolete listeners, explicit hosting-controller teardown, anonymous copyable diagnostics. Build 19 unsigned. Sustained device test pending.
+
+## v0.5.14
+Separate album/RAW metadata from native swipe permissions and root rendering. Deferred cancellable lookup, immediate fallback label, preview cache readiness and live mark checks. Build 20 unsigned; device verification pending.
