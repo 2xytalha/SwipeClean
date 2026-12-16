@@ -54,7 +54,13 @@ struct ContentView: View {
                             } else if model.scanProgress != nil && model.filter.requiresScan {
                                 Spacer()
                                 ProgressView(value: model.scanProgress ?? 0)
-                                Text("Scanning local media…").foregroundStyle(.secondary)
+                                scanStatus
+                                Button("Cancel scan", role: .cancel) { model.cancelScan() }.disabled(model.scanCancelled)
+                                Spacer()
+                            } else if model.filter.requiresScan && !model.scanFinished {
+                                Spacer()
+                                ContentUnavailableView("Scan required", systemImage: "sparkles", description: Text("Start a new scan to refresh results."))
+                                Button("Scan again") { model.startScan() }.buttonStyle(.borderedProminent)
                                 Spacer()
                             } else {
                                 Spacer()
@@ -230,10 +236,12 @@ struct ContentView: View {
                 }
                 if let progress = model.scanProgress {
                     ProgressView(value: progress)
-                    Text("Scanning local media…").font(.caption).foregroundStyle(.secondary)
+                    scanStatus
+                    Button("Cancel scan", role: .cancel) { model.cancelScan() }.disabled(model.scanCancelled)
                 } else if model.scanFinished {
                     Text("Analyzed \(model.scanResults.scanned) photos; \(model.scanResults.unavailable) unavailable").font(.caption).foregroundStyle(.secondary)
                     Text("Analyzed \(model.scanResults.videoScanned) videos; \(model.scanResults.videoUnavailable) unavailable").font(.caption).foregroundStyle(.secondary)
+                    Text("Verified \(model.scanResults.verifiedResourceCount) resources; \(model.scanResults.verificationUnavailable) unavailable").font(.caption).foregroundStyle(.secondary)
                 }
                 LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 12) {
                     category(.similar, "photo.stack")
@@ -250,6 +258,8 @@ struct ContentView: View {
                     category(.closedEyes, "eye.slash")
                     category(.similarVideos, "film.stack")
                     category(.duplicateVideos, "rectangle.on.rectangle")
+                    category(.verifiedPhotos, "checkmark.shield")
+                    category(.verifiedVideos, "checkmark.shield.fill")
                     tile("Album tools", icon: "folder.badge.plus", detail: Text("Organize photos")) { albumTools = true }
                     category(.large, "externaldrive")
                     category(.screenshots, "iphone")
@@ -257,12 +267,25 @@ struct ContentView: View {
                     tile("Months", icon: "calendar", detail: Text(model.months.count.formatted())) { chooseMonth = true }
                     tile("Albums", icon: "folder", detail: Text(model.albums.count.formatted())) { chooseAlbum = true }
                 }
-                Text("Smart results are suggestions. Cloud-only photos may be skipped; sizes are estimates.").font(.caption).foregroundStyle(.secondary)
+                Text("Visual matches are suggestions. Verified duplicates use matching original file bytes. Cloud-only or edited media may be skipped.").font(.caption).foregroundStyle(.secondary)
                 Button { open(.all) } label: { Label("Review entire library", systemImage: "rectangle.stack").frame(maxWidth: .infinity).padding(10) }
                     .buttonStyle(.borderedProminent)
                 reviewButton
             }.padding(16)
         }
+    }
+    private var scanStatus: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            if model.scanCancelled { Text("Cancelling scan…") }
+            else {
+                switch model.scanStage {
+                case .photos: Text("Analyzing photos…")
+                case .videos: Text("Analyzing videos…")
+                case .verifying: Text("Verifying original files…")
+                }
+            }
+            if let progress = model.scanProgress { Text(progress.formatted(.percent.precision(.fractionLength(0)))).monospacedDigit() }
+        }.font(.caption).foregroundStyle(.secondary)
     }
     private func category(_ filter: MediaFilter, _ icon: String) -> some View {
         let smart = filter.requiresScan
@@ -395,7 +418,7 @@ struct ContentView: View {
                     Link(destination: URL(string: "https://talhaates.qd.je")!) {
                         Label("Website", systemImage: "globe")
                     }
-                    LabeledContent("Version", value: Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "0.5.0")
+                    LabeledContent("Version", value: Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "0.5.1")
                 }
                 Section("Privacy") {
                     Text("No account, ads or analytics. Your media stays in your photo library. iCloud previews may download through Apple Photos.")

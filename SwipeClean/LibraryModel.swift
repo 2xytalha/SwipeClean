@@ -2,7 +2,7 @@ import SwiftUI
 import Photos
 
 enum MediaFilter: String, CaseIterable, Identifiable {
-    case all, photos, videos, screenshots, recordings, similar, duplicates, blurry, dark, overexposed, bestShots, editedSimilar, accidental, raw, livePhotos, bursts, closedEyes, similarVideos, duplicateVideos, personal, large
+    case all, photos, videos, screenshots, recordings, similar, duplicates, blurry, dark, overexposed, bestShots, editedSimilar, accidental, raw, livePhotos, bursts, closedEyes, similarVideos, duplicateVideos, verifiedPhotos, verifiedVideos, personal, large
     var id: String { rawValue }
     var title: LocalizedStringKey {
         switch self {
@@ -25,13 +25,15 @@ enum MediaFilter: String, CaseIterable, Identifiable {
         case .closedEyes: "Possible closed eyes"
         case .similarVideos: "Similar videos"
         case .duplicateVideos: "Possible duplicate videos"
+        case .verifiedPhotos: "Verified duplicate photos"
+        case .verifiedVideos: "Verified duplicate videos"
         case .personal: "Personal review"
         case .large: "Large files"
         }
     }
     var requiresScan: Bool {
         switch self {
-        case .similar, .duplicates, .blurry, .dark, .overexposed, .bestShots, .editedSimilar, .accidental, .raw, .closedEyes, .similarVideos, .duplicateVideos: true
+        case .similar, .duplicates, .blurry, .dark, .overexposed, .bestShots, .editedSimilar, .accidental, .raw, .closedEyes, .similarVideos, .duplicateVideos, .verifiedPhotos, .verifiedVideos: true
         default: false
         }
     }
@@ -46,7 +48,7 @@ enum MediaFilter: String, CaseIterable, Identifiable {
         case .large: MediaSizing.estimate(asset) >= 50_000_000
         case .livePhotos: asset.mediaSubtypes.contains(.photoLive)
         case .bursts: asset.burstIdentifier != nil || asset.representsBurst
-        case .similar, .duplicates, .blurry, .dark, .overexposed, .bestShots, .editedSimilar, .accidental, .raw, .closedEyes, .similarVideos, .duplicateVideos: false
+        case .similar, .duplicates, .blurry, .dark, .overexposed, .bestShots, .editedSimilar, .accidental, .raw, .closedEyes, .similarVideos, .duplicateVideos, .verifiedPhotos, .verifiedVideos: false
         }
     }
 }
@@ -77,6 +79,9 @@ final class LibraryModel: ObservableObject {
     @Published private(set) var scanResults = SmartResults()
     @Published private(set) var scanProgress: Double? = nil
     @Published private(set) var scanFinished = false
+    @Published private(set) var scanStage: ScanStage = .photos
+    @Published private(set) var scanCancelled = false
+    enum ScanStage: String { case photos, videos, verifying }
     @Published private(set) var favoriteOverrides: [String: Bool] = [:]
     @Published private(set) var favoriteBusy = false
     @Published private(set) var deletionHistory: [CleanupRecord] = []
@@ -139,6 +144,8 @@ final class LibraryModel: ObservableObject {
         case .closedEyes: scanResults.closedEyes.contains(asset.localIdentifier)
         case .similarVideos: scanResults.similarVideos.contains(asset.localIdentifier)
         case .duplicateVideos: scanResults.duplicateVideos.contains(asset.localIdentifier)
+        case .verifiedPhotos: scanResults.verifiedPhotos.contains(asset.localIdentifier)
+        case .verifiedVideos: scanResults.verifiedVideos.contains(asset.localIdentifier)
         case .personal: personalIDs[asset.localIdentifier] != nil && !favorite(asset)
         default: category.matches(asset)
         }
@@ -157,7 +164,9 @@ final class LibraryModel: ObservableObject {
         do {
             try await PHPhotoLibrary.shared().performChanges { PHAssetChangeRequest(for: asset).isFavorite = value }
             favoriteOverrides[asset.localIdentifier] = value
-            rebuildPending()
+            cancelScan()
+            scanFinished = false; scanResults = SmartResults()
+            reload()
         } catch { self.error = error.localizedDescription }
     }
     func select(_ category: MediaFilter, month: String? = nil, album: String? = nil, burst: String? = nil) {
@@ -178,31 +187,56 @@ final class LibraryModel: ObservableObject {
         }
         select(.personal)
     }
+    private struct AssetRevision: Equatable {
+        let id: String
+        let modified: Date?
+        let favorite: Bool
+        let width: Int
+        let height: Int
+        let duration: Double
+    }
+    private func revisions(_ items: [PHAsset]) -> [AssetRevision] {
+        items.map { AssetRevision(id: $0.localIdentifier, modified: $0.modificationDate, favorite: $0.isFavorite, width: $0.pixelWidth, height: $0.pixelHeight, duration: $0.duration) }
+    }
+    func cancelScan() {
+        guard let task = scanTask else { return }
+        scanCancelled = true
+        task.cancel()
+    }
     func startScan() {
         guard authorized, scanTask == nil else { return }
         scanProgress = 0
         scanFinished = false
+        scanCancelled = false
+        scanStage = .photos
         scanResults = SmartResults()
         rebuildQueue()
-        let scannedIDs = assets.map(\.localIdentifier)
-        let images = assets.filter { $0.mediaType == .image }
-        let videos = assets.filter { $0.mediaType == .video }
-        let photoWeight = videos.isEmpty ? 1.0 : (images.isEmpty ? 0.0 : 0.65)
+        let snapshot = assets
+        let revision = revisions(snapshot)
+        let images = snapshot.filter { $0.mediaType == .image }
+        let videos = snapshot.filter { $0.mediaType == .video }
         scanTask = Task {
             let worker = Task.detached(priority: .utility) {
                 let photos = await SmartScanner.analyze(images) { progress in
-                    await MainActor.run { self.scanProgress = progress * photoWeight }
+                    await MainActor.run { if !self.scanCancelled { self.scanProgress = progress * 0.45 } }
                 }
-                return await VideoSimilarity.scan(videos, into: photos) { progress in
-                    await MainActor.run { self.scanProgress = photoWeight + (1 - photoWeight) * progress }
+                if Task.isCancelled { return photos }
+                await MainActor.run { self.scanStage = .videos }
+                let videoResults = await VideoSimilarity.scan(videos, into: photos) { progress in
+                    await MainActor.run { if !self.scanCancelled { self.scanProgress = 0.45 + progress * 0.30 } }
+                }
+                if Task.isCancelled { return videoResults }
+                await MainActor.run { self.scanStage = .verifying }
+                return await ExactMediaVerifier.verify(snapshot, into: videoResults) { progress in
+                    await MainActor.run { if !self.scanCancelled { self.scanProgress = 0.75 + progress * 0.25 } }
                 }
             }
-            let result = await worker.value
-            scanResults = result
+            let result = await withTaskCancellationHandler(operation: { await worker.value }, onCancel: { worker.cancel() })
+            let cancelled = Task.isCancelled
+            scanFinished = !cancelled && authorized && revisions(assets) == revision
+            scanResults = scanFinished ? result : SmartResults()
             scanProgress = nil
-            scanFinished = authorized && assets.map(\.localIdentifier) == scannedIDs
             scanTask = nil
-            if !scanFinished { scanResults = SmartResults() }
             rebuildQueue()
         }
     }
@@ -221,6 +255,15 @@ final class LibraryModel: ObservableObject {
         }
         if filter == .personal {
             filtered.sort { (personalIDs[$0.localIdentifier] ?? Int.max) < (personalIDs[$1.localIdentifier] ?? Int.max) }
+        }
+        if filter == .verifiedPhotos || filter == .verifiedVideos {
+            filtered.sort { a, b in
+                let ag = scanResults.verifiedGroups[a.localIdentifier] ?? a.localIdentifier
+                let bg = scanResults.verifiedGroups[b.localIdentifier] ?? b.localIdentifier
+                if ag != bg { return ag < bg }
+                if favorite(a) != favorite(b) { return favorite(a) }
+                return a.localIdentifier < b.localIdentifier
+            }
         }
         if filter == .similar || filter == .bestShots || filter == .editedSimilar {
             let positions = Dictionary(uniqueKeysWithValues: filtered.enumerated().map { ($0.element.localIdentifier, $0.offset) })
@@ -269,7 +312,9 @@ final class LibraryModel: ObservableObject {
     func reload() {
         authorization = PHPhotoLibrary.authorizationStatus(for: .readWrite)
         guard authorized else {
-            assets = []; assetByID = [:]; monthByID = [:]; months = []
+            cancelScan()
+            assets = []; assetByID = [:]; monthByID = [:]; months = []; albums = []
+            scanFinished = false; scanResults = SmartResults()
             rebuildQueue(); rebuildPending(); return
         }
         let options = PHFetchOptions()
@@ -281,9 +326,9 @@ final class LibraryModel: ObservableObject {
         var items: [PHAsset] = []
         items.reserveCapacity(result.count)
         result.enumerateObjects { asset, _, _ in items.append(asset) }
-        let changed = assets.map(\.localIdentifier) != items.map(\.localIdentifier)
+        let changed = revisions(assets) != revisions(items)
         assets = items
-        if changed && scanTask == nil { scanFinished = false; scanResults = SmartResults() }
+        if changed { cancelScan(); scanFinished = false; scanResults = SmartResults() }
         favoriteOverrides = [:]
         var userAlbums: [AlbumEntry] = []
         PHAssetCollection.fetchAssetCollections(with: .album, subtype: .any, options: nil).enumerateObjects { collection, _, _ in

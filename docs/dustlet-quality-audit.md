@@ -1,0 +1,41 @@
+# Dustlet quality audit — before Phase 4
+
+## Release policy
+- User correction: complex phases can span 2–3 cohesive versions; completeness and reliability take precedence over squeezing all features into a single release.
+- No Face ID, share extension, App Store or TestFlight work until repair items have been addressed and reviewed.
+- Maintain English/Turkish for new changes; audit all 12 locales and RTL at the final stage.
+- Keep actual build status separate from code implementation and physical-device validation.
+- v0.5.0 commit ff552321b3a6a8e959c11df72d2d4f52ff5c8743 was queued at audit start. v0.4.0 was build-verified, not device-verified. The repair branch must not cancel the existing main build or publish a release automatically.
+
+## Repair A — media analysis and review
+- [x] Separate original-file SHA-256 verification from visual photo/video suggestions. Hash only eligible local single-resource assets with matching basic metadata; edited/RAW/Live Photo and inaccessible resources are excluded. This is a conservative subset, not exhaustive deduplication.
+- [x] Add verified photo and video categories, grouped by hash.
+- [x] Penalize suspected closed eyes in best-shot ranking.
+- [x] More frequent scan progress, distinct photo/video/verification stages; cancellation propagated to worker and active hash request.
+- [x] Invalidate stale results when media revisions or permissions change; do not claim empty results before a completed scan.
+- [ ] Validate all of the above with a build and a real-device fixture library.
+- [ ] Improve far-apart similarity search beyond bounded indexes and same-aspect edited-copy detection; calibrated thresholds, diverse face and exposure samples.
+- [ ] Review group-level keep/delete UX, favorites, and storage estimates vs actual bytes.
+- [ ] Expand RAW management and burst group review; confirm Live Photo still output behavior and orientation/metadata.
+
+## Repair B — media tools and personal intelligence
+- [ ] More precise video target-size bitrate control, validate full output duration/audio/orientation; never truncate merely to hit the target.
+- [ ] Fix misleading resolution settings and distinguish actual output dimensions/FPS from requested values.
+- [ ] Zoomable comparison, comparable framing and before/after playback; trim-range preview and better time controls.
+- [ ] Validate GIF playback/output, HEIC/PNG fidelity, metadata handling, memory limits, cancellation and temporary file cleanup.
+- [ ] Validate multiple saved rules, reference search scope, learning reset/undo and storage-goal recommendations.
+
+## Repair C — People, Life, Files
+- [ ] Safe complementary contact merge, explicit conflicts, group/account checks, avoid silently losing information.
+- [ ] Number formatting preview and explicit region-aware options, preserving extensions.
+- [ ] Portable password-encrypted archive with a suitable KDF, export/import preview, recovery limitations, archive cleanup.
+- [ ] Contact mutation safety: permission refresh, stale-record validation, backups, linked-account behavior, large lists and confirmations.
+- [ ] Calendar/Reminders: recurring-item decisions and occurrence/series boundaries, time zone and due-date correctness, safe review and permission changes. Recurring/invited events currently excluded deliberately.
+- [ ] File provider behavior: security-scoped lifetimes, scan errors, cancellation, recheck retained duplicate and target before deletion; do not promise recovery.
+- [ ] Audio trim/playback preview and output duration verification.
+
+## Cross-cutting
+- [ ] Consistent navigation and brand system, accessibility (Dynamic Type, VoiceOver, Reduce Motion), error states, onboarding and localized permissions.
+- [ ] Real-device regression checklist (Photos full/limited/denied; iCloud local/unavailable; contacts/calendar permissions; Files providers; low storage; interruption/background).
+- [ ] Automated tests for pure logic and build verification. No simulator requirement for release packaging.
+- [ ] Final Phase 4 only after repair review: Face ID and share-extension tools, full localization, signing/release readiness.

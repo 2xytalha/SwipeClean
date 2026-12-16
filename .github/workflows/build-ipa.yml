@@ -2,7 +2,7 @@ name: Build Dustlet unsigned IPA
 on:
   workflow_dispatch:
   push:
-    branches: [main]
+    branches: [main, dustlet-repair-media]
     paths:
       - 'SwipeClean/**'
       - 'scripts/**'

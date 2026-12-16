@@ -387,3 +387,15 @@
 "Rule name" = "Kural adı";
 "Save rule" = "Kuralı kaydet";
 "My smart rules" = "Akıllı kurallarım";
+
+"Verified duplicate photos" = "Doğrulanmış mükerrer fotoğraflar";
+"Verified duplicate videos" = "Doğrulanmış mükerrer videolar";
+"Cancel scan" = "Taramayı iptal et";
+"Scan required" = "Tarama gerekli";
+"Start a new scan to refresh results." = "Sonuçları yenilemek için yeni tarama başlat.";
+"Verified %lld resources; %lld unavailable" = "%lld kaynak doğrulandı; %lld erişilemedi";
+"Cancelling scan…" = "Tarama iptal ediliyor…";
+"Analyzing photos…" = "Fotoğraflar analiz ediliyor…";
+"Analyzing videos…" = "Videolar analiz ediliyor…";
+"Verifying original files…" = "Orijinal dosyalar doğrulanıyor…";
+"Visual matches are suggestions. Verified duplicates use matching original file bytes. Cloud-only or edited media may be skipped." = "Görsel eşleşmeler öneridir. Doğrulanmış mükerrerler orijinal dosya içeriğini karşılaştırır. Yalnızca buluttaki veya düzenlenmiş medya atlanabilir.";

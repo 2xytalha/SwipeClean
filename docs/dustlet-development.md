@@ -2,7 +2,7 @@
 
 - Bundle ID: com.talhaates.dustlet. iOS 18+. Soft Indigo / Dust D.
 - No legacy migration; old SwipeClean releases retained.
-- One substantial version per phase, no incremental public releases. Group changes into one commit where practical.
+- Do not force an entire phase into one release. Split complex work into two or three cohesive increments when needed. Fix existing incomplete features before starting Phase 4. Distinguish implemented, build-verified and device-verified.
 - English and Turkish during phases 1–3; retain existing translations, finish all 12 languages and RTL QA in phase 4.
 - Unsigned device IPA only; no simulator, Apple Distribution, TestFlight or App Store setup until phase 4.
 - Prereleases use dustlet-v tags; never replace old artifacts or change the old SwipeClean latest release.
@@ -19,9 +19,12 @@ Implemented first versions of all 10 Media Studio tools: batch photo and video c
 ## Phase 3 — v0.5.0
 Initial implementations: People (8) — swipe review, possible duplicates and same-number detection, incomplete records, same-container equivalent-vCard merge with group membership checks, selected phone formatting, group creation/rename/membership, VCF export/import, AES-GCM device-bound contact archive and automatic encrypted backups before contact edits. Life (4) — swipe events, possible duplicate events, completed and overdue reminder review. Files (3) — scoped folder SHA-256 duplicate detection, large-file review, audio playback and M4A trimming. Explicit confirmations for destructive operations. Limited contacts access is read-only; mutations require full permission. Calendar covers past two years/next year and excludes recurring, invited and read-only events. Folder scan caps at 5,000 files; file deletion may be permanent. Device QA and build pending.
 
+## Repair track — before Phase 4
+The audit in docs/dustlet-quality-audit.md is the source of truth for unfinished behavior. Do not count first implementations as finished.
+
 ## Remaining quality gaps (audit before final)
 - Multiple named rules implemented in phase 3 (up to 50); device QA pending.
-- Exact video duplicate verification; current video detection samples frames and duration.
+- Repair A adds separate SHA-256 verification for local, single-resource, unedited photos and videos; visual matching remains distinct. Candidate metadata limits coverage; build and device QA pending.
 - More precise video target-size encoding, richer before/after zoom and side-by-side playback.
 - More complete safe contact merge for complementary data, without losing labels, groups or account-specific fields; current merge only equivalent vCard records.
 - Real-device performance, matching accuracy, account permissions, file-provider behavior, data restoration and accessibility tests.

@@ -44,6 +44,11 @@ struct SmartResults {
     var closedEyes = Set<String>()
     var similarVideos = Set<String>()
     var duplicateVideos = Set<String>()
+    var verifiedPhotos = Set<String>()
+    var verifiedVideos = Set<String>()
+    var verifiedGroups: [String: String] = [:]
+    var verifiedResourceCount = 0
+    var verificationUnavailable = 0
     var videoScanned = 0
     var videoUnavailable = 0
     var groupByID: [String: String] = [:]
@@ -60,9 +65,10 @@ enum SmartScanner {
         options.deliveryMode = .fastFormat
         options.resizeMode = .fast
         var results = SmartResults()
-        var exact: [String: String] = [:]
+        var thumbnailMatches: [String: String] = [:]
         var buckets: [Int: [(String, UInt64)]] = [:]
         var recent: [(id: String, print: VNFeaturePrintObservation, ratio: Double)] = []
+        var fingerprints: [Int: [(id: String, print: VNFeaturePrintObservation, ratio: Double)]] = [:]
         var scores: [String: Double] = [:]
         var parent: [String: String] = [:]
         func root(_ id: String) -> String {
@@ -124,12 +130,19 @@ enum SmartScanner {
                 if closedEyes && !asset.mediaSubtypes.contains(.photoScreenshot) { results.closedEyes.insert(id) }
                 let ratio = Double(asset.pixelWidth) / Double(max(1, asset.pixelHeight))
                 let megapixels = Double(asset.pixelWidth) * Double(asset.pixelHeight) / 1_000_000
-                scores[id] = log1p(max(0, sharpness)) + 0.25 * log1p(megapixels) - 3 * (darkFraction + brightFraction) + (asset.isFavorite ? 3 : 0)
+                scores[id] = log1p(max(0, sharpness)) + 0.25 * log1p(megapixels) - 3 * (darkFraction + brightFraction) - (closedEyes ? 4 : 0) + (asset.isFavorite ? 3 : 0)
                 if !asset.mediaSubtypes.contains(.photoScreenshot), sharpness < 25, max(darkFraction, brightFraction) > 0.65 {
                     results.accidental.insert(id)
                 }
                 if let observation {
-                    for item in recent {
+                    // Compare nearby images and a bounded perceptual-hash index across dates.
+                    var candidates = recent
+                    for band in 0..<4 {
+                        let bucket = (band << 16) | Int((hash >> (band * 16)) & 0xffff)
+                        candidates.append(contentsOf: fingerprints[bucket] ?? [])
+                    }
+                    var seen = Set<String>()
+                    for item in candidates where seen.insert(item.id).inserted {
                         var distance: Float = 0
                         do {
                             try observation.computeDistance(&distance, to: item.print)
@@ -145,13 +158,20 @@ enum SmartScanner {
                     }
                     recent.append((id, observation, ratio))
                     if recent.count > 48 { recent.removeFirst() }
+                    // Bound retained feature prints globally by clearing the auxiliary index after 512 images.
+                    if index % 512 == 0 { fingerprints.removeAll(keepingCapacity: true) }
+                    for band in 0..<4 {
+                        let bucket = (band << 16) | Int((hash >> (band * 16)) & 0xffff)
+                        fingerprints[bucket, default: []].append((id, observation, ratio))
+                        if fingerprints[bucket, default: []].count > 8 { fingerprints[bucket]?.removeFirst() }
+                    }
                 }
                 if !asset.mediaSubtypes.contains(.photoScreenshot) {
                     if darkFraction > 0.82 { results.dark.insert(id) }
                     if brightFraction > 0.82 { results.overexposed.insert(id) }
                 }
                 if sharpness < 45 && !asset.mediaSubtypes.contains(.photoScreenshot) { results.blurry.insert(id) }
-                if let previous = exact[key] { results.duplicates.insert(previous); results.duplicates.insert(id); link(previous, id) } else { exact[key] = id }
+                if let previous = thumbnailMatches[key] { results.duplicates.insert(previous); results.duplicates.insert(id); link(previous, id) } else { thumbnailMatches[key] = id }
                 for band in 0..<4 {
                     let bucket = (band << 16) | Int((hash >> (band*16)) & 0xffff)
                     let candidates = buckets[bucket] ?? []
@@ -161,7 +181,7 @@ enum SmartScanner {
                     buckets[bucket] = Array(candidates.suffix(31)) + [(id, hash)]
                 }
             } else { results.unavailable += 1 }
-            if index % 200 == 0 { await progress(Double(index + 1) / Double(max(1,assets.count))) }
+            if index % 10 == 0 { await progress(Double(index + 1) / Double(max(1,assets.count))) }
         }
         var groups: [String: [String]] = [:]
         for id in results.similar { let group = root(id); groups[group, default: []].append(id); results.groupByID[id] = group }

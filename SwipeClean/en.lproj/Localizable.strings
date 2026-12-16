@@ -387,3 +387,15 @@
 "Rule name" = "Rule name";
 "Save rule" = "Save rule";
 "My smart rules" = "My smart rules";
+
+"Verified duplicate photos" = "Verified duplicate photos";
+"Verified duplicate videos" = "Verified duplicate videos";
+"Cancel scan" = "Cancel scan";
+"Scan required" = "Scan required";
+"Start a new scan to refresh results." = "Start a new scan to refresh results.";
+"Verified %lld resources; %lld unavailable" = "Verified %lld resources; %lld unavailable";
+"Cancelling scan…" = "Cancelling scan…";
+"Analyzing photos…" = "Analyzing photos…";
+"Analyzing videos…" = "Analyzing videos…";
+"Verifying original files…" = "Verifying original files…";
+"Visual matches are suggestions. Verified duplicates use matching original file bytes. Cloud-only or edited media may be skipped." = "Visual matches are suggestions. Verified duplicates use matching original file bytes. Cloud-only or edited media may be skipped.";
