@@ -1,0 +1,316 @@
+import SwiftUI
+import UIKit
+
+enum SwipeMotionAction: Hashable, CaseIterable {
+    case keep, delete, favorite, unfavorite
+    var horizontal: Bool { self == .keep || self == .delete }
+    var symbol: String {
+        switch self { case .keep: "checkmark"; case .delete: "xmark"; case .favorite: "heart.fill"; case .unfavorite: "heart.slash" }
+    }
+    var color: UIColor {
+        switch self {
+        case .keep: UIColor(red: 72/255.0, green: 86/255.0, blue: 217/255.0, alpha: 1)
+        case .delete: .systemRed
+        case .favorite: .systemPink
+        case .unfavorite: .systemGray
+        }
+    }
+}
+
+@MainActor
+final class SwipeMotionDriver: ObservableObject {
+    fileprivate var request: ((SwipeMotionAction) -> Void)?
+    fileprivate var cancelRequest: (() -> Void)?
+    func perform(_ action: SwipeMotionAction) { request?(action) }
+    func cancel() { cancelRequest?() }
+}
+
+/// Native gesture transforms never mutate SwiftUI state on every pan sample.
+/// The card's content is hosted once; UIKit/Core Animation animates its layer.
+struct NativeSwipeSurface<Content: View>: UIViewControllerRepresentable {
+    let driver: SwipeMotionDriver
+    let reverse: Bool
+    let threshold: Double
+    let reduceMotion: Bool
+    let renderKey: String
+    let allowed: (SwipeMotionAction) -> Bool
+    let commit: (SwipeMotionAction) -> Bool
+    let doubleTap: () -> Void
+    @ViewBuilder let content: () -> Content
+
+    func makeUIViewController(context: Context) -> NativeSwipeController<Content> {
+        let controller = NativeSwipeController(content: content())
+        configure(controller)
+        controller.renderKey = renderKey
+        return controller
+    }
+    func updateUIViewController(_ controller: NativeSwipeController<Content>, context: Context) {
+        configure(controller)
+        if controller.renderKey != renderKey {
+            controller.renderKey = renderKey
+            controller.updateContent(content())
+        }
+    }
+    private func configure(_ controller: NativeSwipeController<Content>) {
+        controller.reverse = reverse
+        controller.threshold = CGFloat(threshold)
+        controller.reduceMotion = reduceMotion
+        controller.allowed = allowed
+        controller.commit = commit
+        controller.doubleTap = doubleTap
+        driver.request = { [weak controller] action in controller?.perform(action) }
+        driver.cancelRequest = { [weak controller] in controller?.cancelMotion() }
+    }
+    static func dismantleUIViewController(_ controller: NativeSwipeController<Content>, coordinator: ()) {
+        controller.cancelMotion()
+    }
+}
+
+@MainActor
+final class NativeSwipeController<Content: View>: UIViewController, UIGestureRecognizerDelegate {
+    private let host: UIHostingController<Content>
+    private let moving = UIView()
+    private let feedback = UIImageView()
+    private let haptic = UIImpactFeedbackGenerator(style: .medium)
+    private var animator: UIViewPropertyAnimator?
+    private var exiting = false
+    private var panning = false
+    private var translation = CGPoint.zero
+    private var panOrigin = CGPoint.zero
+    private var panPermissions = Set<SwipeMotionAction>()
+    private var feedbackAction: SwipeMotionAction?
+    private var feedbackAllowed = false
+    private var generation = 0
+    private var pendingContent: Content?
+    var renderKey = ""
+    var reverse = false
+    var threshold: CGFloat = 90
+    var reduceMotion = false
+    var allowed: (SwipeMotionAction) -> Bool = { _ in false }
+    var commit: (SwipeMotionAction) -> Bool = { _ in false }
+    var doubleTap: () -> Void = {}
+
+    init(content: Content) { host = UIHostingController(rootView: content); super.init(nibName: nil, bundle: nil) }
+    required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
+
+    override func viewDidLoad() {
+        super.viewDidLoad()
+        view.backgroundColor = .clear
+        view.clipsToBounds = true
+        moving.backgroundColor = .clear
+        moving.translatesAutoresizingMaskIntoConstraints = false
+        view.addSubview(moving)
+        NSLayoutConstraint.activate([
+            moving.leadingAnchor.constraint(equalTo: view.leadingAnchor),
+            moving.trailingAnchor.constraint(equalTo: view.trailingAnchor),
+            moving.topAnchor.constraint(equalTo: view.topAnchor),
+            moving.bottomAnchor.constraint(equalTo: view.bottomAnchor)
+        ])
+        addChild(host)
+        host.view.backgroundColor = .clear
+        host.view.translatesAutoresizingMaskIntoConstraints = false
+        moving.addSubview(host.view)
+        NSLayoutConstraint.activate([
+            host.view.leadingAnchor.constraint(equalTo: moving.leadingAnchor),
+            host.view.trailingAnchor.constraint(equalTo: moving.trailingAnchor),
+            host.view.topAnchor.constraint(equalTo: moving.topAnchor),
+            host.view.bottomAnchor.constraint(equalTo: moving.bottomAnchor)
+        ])
+        host.didMove(toParent: self)
+        moving.layer.cornerRadius = 26
+        moving.layer.cornerCurve = .continuous
+        feedback.translatesAutoresizingMaskIntoConstraints = false
+        feedback.contentMode = .scaleAspectFit
+        feedback.isUserInteractionEnabled = false
+        feedback.isAccessibilityElement = false
+        feedback.alpha = 0
+        moving.addSubview(feedback)
+        NSLayoutConstraint.activate([
+            feedback.centerXAnchor.constraint(equalTo: moving.centerXAnchor),
+            feedback.centerYAnchor.constraint(equalTo: moving.centerYAnchor),
+            feedback.widthAnchor.constraint(equalToConstant: 76),
+            feedback.heightAnchor.constraint(equalToConstant: 76)
+        ])
+        let pan = UIPanGestureRecognizer(target: self, action: #selector(drag(_:)))
+        pan.maximumNumberOfTouches = 1
+        pan.delegate = self
+        view.addGestureRecognizer(pan)
+        let tap = UITapGestureRecognizer(target: self, action: #selector(tapped(_:)))
+        tap.numberOfTapsRequired = 2
+        tap.delegate = self
+        tap.cancelsTouchesInView = false
+        view.addGestureRecognizer(tap)
+        tap.require(toFail: pan)
+        haptic.prepare()
+    }
+    func updateContent(_ content: Content) {
+        // Keep a drag's render tree stable, then apply the latest metadata.
+        if panning || exiting { pendingContent = content }
+        else { host.rootView = content }
+    }
+    private func applyPendingContent() {
+        if let content = pendingContent { pendingContent = nil; host.rootView = content }
+    }
+    func gestureRecognizerShouldBegin(_ gestureRecognizer: UIGestureRecognizer) -> Bool {
+        !exiting
+    }
+    func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer, shouldReceive touch: UITouch) -> Bool {
+        var hit = touch.view
+        while let node = hit {
+            if node is UIControl { return false }
+            if node === view { break }
+            hit = node.superview
+        }
+        return !exiting
+    }
+    @objc private func tapped(_ gesture: UITapGestureRecognizer) {
+        if !exiting && !panning { doubleTap() }
+    }
+    private func direction(_ point: CGPoint) -> SwipeMotionAction? {
+        guard max(abs(point.x), abs(point.y)) > 9 else { return nil }
+        if abs(point.x) >= abs(point.y) { return (point.x > 0) != reverse ? .keep : .delete }
+        return point.y < 0 ? .favorite : .unfavorite
+    }
+    private func transform(_ point: CGPoint) -> CGAffineTransform {
+        let rotation = reduceMotion ? 0 : max(-0.30, min(0.30, point.x / 900))
+        return CGAffineTransform(translationX: point.x, y: point.y).rotated(by: rotation)
+    }
+    private func showFeedback(_ action: SwipeMotionAction?, amount: CGFloat) {
+        let color = action?.color ?? .clear
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        moving.layer.borderWidth = action == nil ? 0 : 4
+        moving.layer.borderColor = color.withAlphaComponent(amount).cgColor
+        CATransaction.commit()
+        guard let action else { feedback.alpha = 0; feedbackAction = nil; return }
+        let permitted = panning ? panPermissions.contains(action) : allowed(action)
+        if feedbackAction != action || feedbackAllowed != permitted {
+            feedbackAction = action; feedbackAllowed = permitted
+            feedback.image = UIImage(systemName: permitted ? action.symbol : "lock.fill", withConfiguration: UIImage.SymbolConfiguration(pointSize: 68, weight: .bold))
+            feedback.tintColor = color
+        }
+        feedback.alpha = amount
+        feedback.transform = CGAffineTransform(scaleX: max(0.35, amount), y: max(0.35, amount))
+    }
+    @objc private func drag(_ gesture: UIPanGestureRecognizer) {
+        guard !exiting else { return }
+        switch gesture.state {
+        case .began:
+            let currentTransform = moving.layer.presentation()?.affineTransform() ?? moving.transform
+            generation += 1
+            animator?.stopAnimation(true); animator = nil
+            moving.transform = currentTransform
+            panOrigin = CGPoint(x: currentTransform.tx, y: currentTransform.ty)
+            panPermissions = Set(SwipeMotionAction.allCases.filter { allowed($0) })
+            panning = true
+            haptic.prepare()
+        case .changed:
+            let p = gesture.translation(in: view)
+            let action = direction(p)
+            if abs(p.x) >= abs(p.y) { translation = CGPoint(x: panOrigin.x + p.x, y: panOrigin.y + p.y * 0.12) }
+            else if let action, panPermissions.contains(action) { translation = CGPoint(x: panOrigin.x, y: panOrigin.y + p.y * 0.45) }
+            else { translation = panOrigin }
+            moving.transform = transform(translation)
+            let visibleAction = action.flatMap { $0.horizontal || panPermissions.contains($0) ? $0 : nil }
+            showFeedback(visibleAction, amount: min(1, max(abs(p.x), abs(p.y)) / 100))
+        case .ended:
+            panning = false
+            let p = gesture.translation(in: view)
+            let v = gesture.velocity(in: view)
+            let horizontal = abs(p.x) >= abs(p.y)
+            let distance = horizontal ? abs(p.x) : abs(p.y)
+            let speed = horizontal ? abs(v.x) : abs(v.y)
+            if let action = direction(p), distance >= threshold || (distance > 24 && speed > 650), allowed(action) {
+                animate(action, velocity: v)
+            } else { springBack() }
+        case .cancelled, .failed:
+            panning = false; springBack()
+        default: break
+        }
+    }
+    func perform(_ action: SwipeMotionAction) {
+        guard isViewLoaded, !exiting, !panning, allowed(action) else { return }
+        animate(action, velocity: .zero)
+    }
+    private func animate(_ action: SwipeMotionAction, velocity: CGPoint) {
+        guard !exiting, allowed(action) else { springBack(); return }
+        animator?.stopAnimation(true); animator = nil
+        generation += 1
+        let token = generation
+        exiting = true
+        haptic.impactOccurred()
+        showFeedback(action, amount: 1)
+        if reduceMotion {
+            complete(action, token: token)
+            return
+        }
+        if action.horizontal {
+            let sign: CGFloat = (action == .keep) != reverse ? 1 : -1
+            let distance = max(view.bounds.width * 1.5, 480)
+            let target = CGPoint(x: sign * distance, y: translation.y * 0.3)
+            let remaining = max(1, abs(target.x - translation.x))
+            let speed = max(1800, abs(velocity.x))
+            let duration = max(0.16, min(0.30, remaining / speed))
+            let next = UIViewPropertyAnimator(duration: Double(duration), curve: .easeOut) { [weak self] in
+                guard let self else { return }
+                self.moving.transform = self.transform(target)
+            }
+            animator = next
+            next.addCompletion { [weak self] position in
+                guard let self, self.generation == token else { return }
+                if position == .end { self.complete(action, token: token) }
+                else { self.springBack() }
+            }
+            next.startAnimation()
+        } else {
+            let next = UIViewPropertyAnimator(duration: 0.28, dampingRatio: 0.78) { [weak self] in
+                self?.moving.transform = .identity
+                self?.feedback.alpha = 0
+            }
+            animator = next
+            next.addCompletion { [weak self] position in
+                guard let self, self.generation == token else { return }
+                if position == .end { self.complete(action, token: token) }
+                else { self.springBack() }
+            }
+            next.startAnimation()
+        }
+    }
+    private func complete(_ action: SwipeMotionAction, token: Int) {
+        guard token == generation else { return }
+        animator = nil
+        let accepted = commit(action)
+        if accepted && action.horizontal {
+            // The old controller stays offscreen until SwiftUI replaces it.
+            return
+        }
+        exiting = false
+        if !action.horizontal {
+            translation = .zero; moving.transform = .identity
+            showFeedback(nil, amount: 0); applyPendingContent()
+        } else { springBack() }
+    }
+    private func springBack() {
+        generation += 1
+        animator?.stopAnimation(true); animator = nil
+        exiting = false; panning = false; translation = .zero
+        showFeedback(nil, amount: 0)
+        applyPendingContent()
+        if reduceMotion { moving.transform = .identity; return }
+        let token = generation
+        let next = UIViewPropertyAnimator(duration: 0.27, dampingRatio: 0.82) { [weak self] in self?.moving.transform = .identity }
+        animator = next
+        next.addCompletion { [weak self] _ in
+            guard let self, self.generation == token else { return }
+            self.animator = nil
+        }
+        next.startAnimation()
+    }
+    func cancelMotion() {
+        generation += 1
+        animator?.stopAnimation(true); animator = nil
+        exiting = false; panning = false; translation = .zero
+        if isViewLoaded { moving.transform = .identity; showFeedback(nil, amount: 0) }
+        pendingContent = nil
+    }
+}

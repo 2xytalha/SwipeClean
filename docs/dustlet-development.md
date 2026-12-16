@@ -59,3 +59,6 @@ Swipe hot-path repair: group and marked-ID indices, cached review totals, off-ma
 
 ## v0.5.11
 Screen-recording-driven transition repair: real next-card layer, revision-aware immediate preview promotion, opaque card, 160 ms outgoing animation and nonanimated commit, stable card dimensions, no stale image substitution. Build 17 unsigned. v0.5.10 successful; new device validation pending.
+
+## v0.5.12
+Native UIKit swipe motion layer: stable hosted card content, UIPanGestureRecognizer, velocity-aware UIViewPropertyAnimator, animation-completion commit and interruptible spring return. Preserves SwiftUI design, current/next previews, iCloud settings and final mark checks. Build 18 unsigned. Device animation QA pending.
