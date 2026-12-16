@@ -156,7 +156,7 @@ final class LibraryModel: ObservableObject {
 
     var authorized: Bool { authorization == .authorized || authorization == .limited }
     var reviewedCount: Int { filtered.count - remaining.count }
-    var upcoming: [PHAsset] { Array(remaining.prefix(4)) }
+    var upcoming: [PHAsset] { Array(remaining.prefix(10)) }
 
     func matches(_ asset: PHAsset, _ category: MediaFilter) -> Bool {
         switch category {

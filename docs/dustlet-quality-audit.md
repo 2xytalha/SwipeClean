@@ -77,3 +77,9 @@
 - [ ] Confirm folder selection callback and access on user's signed IPA, On My iPhone/iCloud Drive/provider folders. If still blocked collect provider, signer, exact UI and error. Do not bypass sandbox.
 
 - User correction before build 14: visible iCloud preview/autoplay network access is default-on, configurable in Settings. Keep background scan and speculative prefetch local-only. Verify ON/OFF/manual loading on cloud-only library.
+
+## v0.5.9 — Swipe responsiveness and phase readiness
+- v0.5.8 revised build 49810546547 succeeded; user reports overall experience is good, with delayed low-quality-to-final swipe transitions remaining.
+- [x] Bounded rolling buffer: up to ten current/upcoming preview cards (four in Low Power Mode), three concurrent PhotoKit requests, 40 MiB decoded-image budget with visible-card priority, memory warning trim, cancellation of obsolete requests, revision-aware keys, shared visible/prefetch requests. Final-quality card previews only. Cloud previews follow the existing default-on preference; scans remain local-only. The buffer is memory-only; PhotoKit may cache downloaded previews itself.
+- [ ] Validate on device: fast swipes, iCloud latency, settings ON/OFF, memory/thermal behavior, undo and external edits. Do not claim zero waiting or exact speedup.
+- Phase review: all 42 selected Phase 1–3 feature areas have initial implementations and repair checkpoints. They are not all exhaustively device-tested; matching, contact/account fields, recurring reminders, file-provider fallback, HDR and output limits remain documented. Only the two originally selected Phase 4 feature areas (Face ID app lock and share-sheet compression/privacy extension) have no implementation yet. Final 12-language/RTL audit and real-device regression still required. Do not publish App Store/TestFlight before user approval.

@@ -1,13 +1,40 @@
 import Photos
 import UIKit
 
+/// Small rolling preview buffer. Never stores originals or writes media to disk.
+/// All requests, callbacks and mutations are serialized on the main actor.
 @MainActor
 final class CardImageCache {
     static let shared = CardImageCache()
     static let target = CGSize(width: 864, height: 1152)
-    let manager = PHCachingImageManager()
-    private var cached: [PHAsset] = []
+    private let manager = PHCachingImageManager()
+    private struct Key: Hashable {
+        let revision: String
+        let network: Bool
+    }
+    private struct Item {
+        let key: Key
+        let asset: PHAsset
+    }
+    private struct Listener {
+        let item: Item
+        let callback: (UIImage?) -> Void
+    }
+    private struct Flight {
+        let token: UUID
+        let request: PHImageRequestID
+    }
+    private var window: [Item] = []
+    private var listeners: [UUID: Listener] = [:]
+    private var flights: [Key: Flight] = [:]
+    private var failed = Set<Key>()
+    private var images: [Key: UIImage] = [:]
+    private let maximumBytes = 40 * 1024 * 1024
+    private let maximumFlights = 3
 
+    static func revisionKey(_ asset: PHAsset) -> String {
+        "\(asset.localIdentifier)|\(asset.modificationDate?.timeIntervalSinceReferenceDate ?? -1)|\(asset.pixelWidth)x\(asset.pixelHeight)|\(asset.duration)"
+    }
     static func options(allowNetwork: Bool = false) -> PHImageRequestOptions {
         let options = PHImageRequestOptions()
         options.deliveryMode = .opportunistic
@@ -15,19 +42,98 @@ final class CardImageCache {
         options.isNetworkAccessAllowed = allowNetwork
         return options
     }
-
-    // Keep speculative prefetch local even when visible iCloud previews are enabled.
-    func preheat(_ assets: [PHAsset]) {
-        let next = Set(assets.map(\.localIdentifier))
-        let old = Set(cached.map(\.localIdentifier))
-        let removed = cached.filter { !next.contains($0.localIdentifier) }
-        let added = assets.filter { !old.contains($0.localIdentifier) }
-        if !removed.isEmpty {
-            manager.stopCachingImages(for: removed, targetSize: Self.target, contentMode: .aspectFit, options: Self.options())
+    private func item(_ asset: PHAsset, network: Bool) -> Item {
+        Item(key: Key(revision: Self.revisionKey(asset), network: network), asset: asset)
+    }
+    func preheat(_ assets: [PHAsset], allowNetwork: Bool = false) {
+        let limit = ProcessInfo.processInfo.isLowPowerModeEnabled ? 4 : 10
+        window = assets.prefix(limit).map { item($0, network: allowNetwork) }
+        prune()
+        pump()
+    }
+    @discardableResult
+    func observe(_ asset: PHAsset, allowNetwork: Bool, completion: @escaping (UIImage?) -> Void) -> UUID {
+        let entry = item(asset, network: allowNetwork)
+        let id = UUID()
+        listeners[id] = Listener(item: entry, callback: completion)
+        if let image = images[entry.key] {
+            completion(image)
+        } else {
+            failed.remove(entry.key) // explicit visible retry after a failed prefetch
+            // Give the visible card priority over speculative work.
+            if flights[entry.key] == nil && flights.count >= maximumFlights,
+               let victim = window.reversed().first(where: { candidate in
+                   flights[candidate.key] != nil && !listeners.values.contains(where: { $0.item.key == candidate.key })
+               }) {
+                cancel(victim.key)
+            }
+            pump()
         }
-        if !added.isEmpty {
-            manager.startCachingImages(for: added, targetSize: Self.target, contentMode: .aspectFit, options: Self.options())
+        return id
+    }
+    func removeObserver(_ id: UUID) {
+        listeners.removeValue(forKey: id)
+        prune()
+        pump()
+    }
+    func trimForMemoryPressure() {
+        window = []
+        prune()
+    }
+    private var prioritized: [Item] {
+        var seen = Set<Key>()
+        return (listeners.values.map(\.item) + window).filter { seen.insert($0.key).inserted }
+    }
+    private func cancel(_ key: Key) {
+        if let flight = flights.removeValue(forKey: key) { manager.cancelImageRequest(flight.request) }
+    }
+    private func prune() {
+        let wanted = Set(prioritized.map(\.key))
+        for key in Array(flights.keys) where !wanted.contains(key) { cancel(key) }
+        images = images.filter { wanted.contains($0.key) }
+        failed.formIntersection(wanted)
+    }
+    private func byteCost(_ image: UIImage) -> Int {
+        if let cg = image.cgImage { return cg.bytesPerRow * cg.height }
+        return Int(image.size.width * image.scale * image.size.height * image.scale * 4)
+    }
+    private func store(_ image: UIImage, for key: Key) {
+        images[key] = image
+        var total = images.values.reduce(0) { $0 + byteCost($1) }
+        let visible = Set(listeners.values.map { $0.item.key })
+        for entry in prioritized.reversed() where total > maximumBytes {
+            guard !visible.contains(entry.key), entry.key != key, let removed = images.removeValue(forKey: entry.key) else { continue }
+            total -= byteCost(removed)
+            failed.insert(entry.key) // do not immediately refill an evicted slot
         }
-        cached = assets
+        if total > maximumBytes && !visible.contains(key) {
+            images.removeValue(forKey: key)
+            failed.insert(key)
+        }
+    }
+    private func pump() {
+        for entry in prioritized {
+            if flights.count >= maximumFlights { break }
+            guard images[entry.key] == nil, flights[entry.key] == nil, !failed.contains(entry.key) else { continue }
+            let options = Self.options(allowNetwork: entry.key.network)
+            options.deliveryMode = .highQualityFormat
+            options.resizeMode = .exact
+            let token = UUID()
+            let request = manager.requestImage(for: entry.asset, targetSize: Self.target, contentMode: .aspectFit, options: options) { [weak self] image, info in
+                let degraded = (info?[PHImageResultIsDegradedKey] as? Bool) == true
+                let cancelled = (info?[PHImageCancelledKey] as? Bool) == true
+                DispatchQueue.main.async {
+                    guard let self, self.flights[entry.key]?.token == token, !degraded else { return }
+                    self.flights.removeValue(forKey: entry.key)
+                    let result = cancelled ? nil : image
+                    if let result { self.store(result, for: entry.key) }
+                    else { self.failed.insert(entry.key) }
+                    let callbacks = self.listeners.values.filter { $0.item.key == entry.key }.map(\.callback)
+                    for callback in callbacks { callback(result) }
+                    self.pump()
+                }
+            }
+            flights[entry.key] = Flight(token: token, request: request)
+        }
     }
 }

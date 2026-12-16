@@ -154,7 +154,14 @@ struct ContentView: View {
                 }.navigationTitle("Burst photos").toolbar { Button("Done") { burstPicker = false } }
             }
         }
-        .onChange(of: model.upcoming.map(\.localIdentifier), initial: true) { _, _ in CardImageCache.shared.preheat(model.upcoming) }
+        .onChange(of: model.upcoming.map { CardImageCache.revisionKey($0) }, initial: true) { _, _ in syncCardBuffer() }
+        .onChange(of: autoLoadCloudPreviews) { _, _ in syncCardBuffer() }
+        .onChange(of: tab) { _, _ in syncCardBuffer() }
+        .onChange(of: swipeMode) { _, _ in syncCardBuffer() }
+        .onChange(of: model.authorized) { _, _ in syncCardBuffer() }
+        .onReceive(NotificationCenter.default.publisher(for: UIApplication.didReceiveMemoryWarningNotification)) { _ in
+            CardImageCache.shared.trimForMemoryPressure()
+        }
         .onAppear { model.protectFavorites = protectFavorites; if !onboarded { guide = true } }
         .onChange(of: protectFavorites) { _, value in model.protectFavorites = value }
         .onChange(of: tab) { _, value in if value == 1 && swipeMode && model.authorized && !swipeGuided && !personal { swipeGuide = true } }
@@ -167,8 +174,9 @@ struct ContentView: View {
             if value == 1 && !swipeMode && model.authorized && !model.scanFinished && model.scanProgress == nil && !model.scanCancelled { requestAnalysis() }
         }
         .onChange(of: scenePhase) { _, phase in
-            if phase == .active { model.reload(); CardImageCache.shared.preheat(model.upcoming) }
-            if phase == .background { model.flushProgress(); CardImageCache.shared.preheat([]) }
+            if phase == .active { model.reload(); syncCardBuffer() }
+            if phase != .active { CardImageCache.shared.preheat([], allowNetwork: false) }
+            if phase == .background { model.flushProgress() }
         }
         .alert("Operation failed", isPresented: Binding(get: { model.error != nil }, set: { if !$0 { model.error = nil } })) {
             Button("OK") { model.error = nil }
@@ -184,6 +192,10 @@ struct ContentView: View {
         }
     }
 
+    private func syncCardBuffer() {
+        let active = scenePhase == .active && tab == 1 && swipeMode && model.authorized
+        CardImageCache.shared.preheat(active ? model.upcoming : [], allowNetwork: autoLoadCloudPreviews)
+    }
     private func open(_ filter: MediaFilter, month: String? = nil, album: String? = nil, burst: String? = nil) {
         model.select(filter, month: month, album: album, burst: burst)
         model.ensureScan()
@@ -582,7 +594,7 @@ struct ContentView: View {
                 } header: {
                     Text("iCloud")
                 } footer: {
-                    Text("On by default: visible photos and videos can load from iCloud. Turn off for a local-only review; you can still load individual items manually. Gallery scans and automatic prefetch never download originals from iCloud.")
+                    Text("On by default: visible photos and videos can load from iCloud. Turn off for a local-only review; you can still load individual items manually. A small rolling preview buffer prepares upcoming cards. Gallery scans never download from iCloud.")
                 }
                 Section("Privacy controls") {
                     Button { personal = true } label: { Label("Personal intelligence", systemImage: "brain") }
@@ -600,7 +612,7 @@ struct ContentView: View {
                     Link(destination: URL(string: "https://talhaates.qd.je")!) {
                         Label("Website", systemImage: "globe")
                     }
-                    LabeledContent("Version", value: Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "0.5.8")
+                    LabeledContent("Version", value: Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "0.5.9")
                 }
                 Section("Privacy") {
                     Text("No account, ads or analytics. Processing stays on your device. Apple Photos may download iCloud previews; exported copies and backups are shared only when you choose.")

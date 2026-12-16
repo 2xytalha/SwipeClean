@@ -35,10 +35,10 @@ Design checkpoint (v0.5.6 build 12): five-tab navigation, shared Soft Indigo com
 ## Remaining quality gaps (audit before final)
 - Multiple named rules implemented in phase 3 (up to 50); device QA pending.
 - Repair A adds separate SHA-256 verification for local, single-resource, unedited photos and videos; visual matching remains distinct. Candidate metadata limits coverage; initial repair build 49770648692 succeeded; expanded repair build 49772379089 succeeded (attempt 4); device QA pending.
-- More precise video target-size encoding, richer before/after zoom and side-by-side playback.
-- More complete safe contact merge for complementary data, without losing labels, groups or account-specific fields; current merge only equivalent vCard records.
+- Target bitrate encoding, zoom and side-by-side playback implemented in v0.5.2; physical-device QA remains.
+- Complementary phone/email merge implemented in v0.5.3 when other exported fields agree; account-specific coverage and device QA remain.
 - Real-device performance, matching accuracy, account permissions, file-provider behavior, data restoration and accessibility tests.
-- Device-bound encrypted archive is not a portable password-encrypted backup; VCF is portable but unencrypted.
+- Portable password-encrypted vCard archive implemented in v0.5.3; full account backup is not guaranteed; cross-device QA remains.
 
 ## Phase 4 — v1.0.0
 Face ID, share extension, performance, accessibility, all 12 locales, final QA, and only then Apple/App Store workflows. Pending.
@@ -50,3 +50,6 @@ Shared, non-restarting scan across categories, concurrent all-media review, loca
 Centered scan prompt, quick/detailed scan depth, no automatic cloud prefetch/playback, v2 result cache, candidate-only exact verification in quick mode, direct UIKit folder picker and immediate scope lease, read-only selected-file fallback, open-in-place setting. Unsigned build 14, English/Turkish. Real-device performance and folder access not yet verified.
 
 User correction: v0.5.8 build 14 now defaults to automatic iCloud loading for visible previews and configured autoplay; persistent Settings toggle allows local-only review. Scan and speculative prefetch remain local. Earlier cancelled workflow superseded.
+
+## v0.5.9
+Revision-aware rolling swipe preview buffer, up to 10 cards, three concurrent requests, 40 MiB image budget, reduced window in Low Power Mode, high-quality-only cards, automatic cloud loading follows user setting. No cloud downloads during gallery scan. Build 15 unsigned; device QA pending. Phase 4 still unstarted: Face ID and share extension, 12 languages/RTL and final release checks. User approval required before publishing.

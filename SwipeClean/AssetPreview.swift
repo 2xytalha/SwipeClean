@@ -11,6 +11,7 @@ struct AssetPreview: View {
     @State private var image: UIImage?
     @State private var failed = false
     @State private var imageRequest: PHImageRequestID?
+    @State private var cardSubscription: UUID?
     @State private var videoRequest: PHImageRequestID?
     @State private var player: AVPlayer?
     @State private var playing = false
@@ -63,6 +64,7 @@ struct AssetPreview: View {
             .clipped()
             .onAppear { load(size: geometry.size, allowNetwork: autoLoadCloudPreviews) }
             .onChange(of: autoLoadCloudPreviews) { _, value in load(size: geometry.size, allowNetwork: value) }
+            .onChange(of: CardImageCache.revisionKey(asset)) { _, _ in load(size: geometry.size, allowNetwork: autoLoadCloudPreviews) }
             .onDisappear { cancel() }
             .onChange(of: scenePhase) { _, phase in if phase != .active { player?.pause() } }
         }
@@ -74,10 +76,20 @@ struct AssetPreview: View {
         videoFailed = false
         image = nil
         onReady(false)
+        if cardMode {
+            cardSubscription = CardImageCache.shared.observe(asset, allowNetwork: allowNetwork) { result in
+                guard generation == token else { return }
+                if let result {
+                    image = result; failed = false; onReady(true)
+                    if autoplay && asset.mediaType == .video && !playing && videoRequest == nil && !videoFailed { play(allowNetwork: allowNetwork) }
+                } else { failed = true; onReady(false) }
+            }
+            return
+        }
         let options = CardImageCache.options(allowNetwork: allowNetwork)
         let scale = thumbnail ? 2.0 : 3.0
-        let target = cardMode ? CardImageCache.target : CGSize(width: min(2048, max(120, size.width * scale)), height: min(2048, max(120, size.height * scale)))
-        imageRequest = (cardMode ? CardImageCache.shared.manager : PHImageManager.default()).requestImage(for: asset, targetSize: target,
+        let target = CGSize(width: min(2048, max(120, size.width * scale)), height: min(2048, max(120, size.height * scale)))
+        imageRequest = PHImageManager.default().requestImage(for: asset, targetSize: target,
                       contentMode: thumbnail ? .aspectFill : .aspectFit, options: options) { result, info in
             DispatchQueue.main.async {
                 guard generation == token, (info?[PHImageCancelledKey] as? Bool) != true else { return }
@@ -110,7 +122,9 @@ struct AssetPreview: View {
     }
     private func cancel() {
         generation = UUID()
-        if let imageRequest { (cardMode ? CardImageCache.shared.manager : PHImageManager.default()).cancelImageRequest(imageRequest) }
+        if let cardSubscription { CardImageCache.shared.removeObserver(cardSubscription) }
+        cardSubscription = nil
+        if let imageRequest { PHImageManager.default().cancelImageRequest(imageRequest) }
         if let videoRequest { PHImageManager.default().cancelImageRequest(videoRequest) }
         imageRequest = nil
         videoRequest = nil
