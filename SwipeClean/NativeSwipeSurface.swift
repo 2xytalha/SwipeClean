@@ -218,7 +218,7 @@ final class NativeSwipeController<Content: View>: UIViewController, UIGestureRec
         // A drag may start on a play button or media action. UIKit cancels
         // the button's touch only after the pan actually recognizes.
         if gestureRecognizer === swipePan {
-            if exiting { SwipeFrameMetrics.shared.blockedTransition(); return false }
+            // Touch-down may precede promotion. Validate when the pan recognizes.
             return true
         }
         guard !exiting else { return false }
@@ -314,8 +314,10 @@ final class NativeSwipeController<Content: View>: UIViewController, UIGestureRec
             let v = gesture.velocity(in: view)
             let horizontal = abs(p.x) >= abs(p.y)
             let distance = horizontal ? abs(p.x) : abs(p.y)
-            let speed = horizontal ? abs(v.x) : abs(v.y)
-            if let action = direction(p), distance >= threshold || (distance > 24 && speed > 650) {
+            let flick = horizontal
+                ? distance >= 18 && p.x * v.x > 0 && abs(v.x) > 650 && abs(v.x) > abs(v.y)
+                : distance > 24 && abs(v.y) > 650
+            if let action = direction(p), distance >= threshold || flick {
                 if allowed(action) { animate(action, velocity: v) }
                 else { SwipeFrameMetrics.shared.blockedPermission(); springBack() }
             } else { SwipeFrameMetrics.shared.tooShort(); springBack() }
@@ -349,17 +351,23 @@ final class NativeSwipeController<Content: View>: UIViewController, UIGestureRec
             let remaining = max(1, abs(target.x - translation.x))
             let speed = max(1800, abs(velocity.x))
             let duration = max(0.12, min(0.22, remaining / speed))
-            let next = UIViewPropertyAnimator(duration: Double(duration), curve: .easeOut) { [weak self] in
-                guard let self else { return }
-                self.moving.transform = self.transform(target)
+            // Only the outgoing pixels animate. Promotion resets the live host
+            // and its gesture state without waiting for the flight to finish.
+            let flight = moving.snapshotView(afterScreenUpdates: false)
+            flight?.bounds = moving.bounds
+            flight?.center = moving.center
+            flight?.transform = moving.transform
+            guard complete(action, token: token), let flight else { return }
+            flight.isUserInteractionEnabled = false
+            flight.accessibilityElementsHidden = true
+            view.addSubview(flight)
+            let destination = transform(target)
+            UIView.animate(withDuration: Double(duration), delay: 0,
+                           options: [.curveEaseOut, .allowUserInteraction]) {
+                flight.transform = destination
+            } completion: { _ in
+                flight.removeFromSuperview()
             }
-            animator = next
-            next.addCompletion { [weak self] position in
-                guard let self, self.generation == token else { return }
-                if position == .end { self.complete(action, token: token) }
-                else { self.springBack() }
-            }
-            next.startAnimation()
         } else {
             let next = UIViewPropertyAnimator(duration: 0.28, dampingRatio: 0.78) { [weak self] in
                 self?.moving.transform = .identity
@@ -374,21 +382,23 @@ final class NativeSwipeController<Content: View>: UIViewController, UIGestureRec
             next.startAnimation()
         }
     }
-    private func complete(_ action: SwipeMotionAction, token: Int) {
-        guard token == generation else { return }
+    @discardableResult
+    private func complete(_ action: SwipeMotionAction, token: Int) -> Bool {
+        guard token == generation, exiting else { return false }
         animator = nil
         stopFrameSampling()
         let accepted = commit(action)
         if accepted && action.horizontal {
             // The next asset is promoted in this same controller.
             SwipeFrameMetrics.shared.committed()
-            return
+            return true
         }
         exiting = false
         if !action.horizontal {
             translation = .zero; moving.transform = .identity
             showFeedback(nil, amount: 0); applyPendingContent()
         } else { springBack() }
+        return accepted
     }
     private func springBack() {
         generation += 1
