@@ -169,7 +169,7 @@ final class NativeSwipeController<Content: View>: UIViewController, UIGestureRec
         else { host.rootView = AnyView(content) }
     }
     private func applyPendingContent() {
-        if let content = pendingContent { pendingContent = nil; host.rootView = content }
+        if let content = pendingContent { pendingContent = nil; host.rootView = AnyView(content) }
     }
     func gestureRecognizerShouldBegin(_ gestureRecognizer: UIGestureRecognizer) -> Bool {
         !exiting
