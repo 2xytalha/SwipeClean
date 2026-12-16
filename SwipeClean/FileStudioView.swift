@@ -176,11 +176,53 @@ private enum FolderScanner {
 }
 private final class FolderLease: @unchecked Sendable {
     let url: URL
+    private let scoped: Bool
     init(_ url: URL) throws {
-        guard url.startAccessingSecurityScopedResource() else { throw FileToolError.access }
-        self.url = url
+        // A provider may grant a security scope, or return an already accessible local URL.
+        // Do not reject a valid local folder solely because startAccessing returns false.
+        let scoped = url.startAccessingSecurityScopedResource()
+        do {
+            var coordinationError: NSError?
+            var readable = false
+            NSFileCoordinator().coordinate(readingItemAt: url, options: .withoutChanges, error: &coordinationError) { folder in
+                var fresh = folder
+                fresh.removeAllCachedResourceValues()
+                if let values = try? fresh.resourceValues(forKeys: [.isDirectoryKey, .isSymbolicLinkKey, .isReadableKey]) {
+                    readable = values.isDirectory == true && values.isSymbolicLink != true && values.isReadable != false
+                }
+            }
+            if let coordinationError { throw coordinationError }
+            guard readable else { throw FileToolError.access }
+            if !scoped {
+                // For a non-scoped URL, prove the selected folder is actually readable.
+                _ = try FileManager.default.contentsOfDirectory(at: url, includingPropertiesForKeys: nil, options: [.skipsHiddenFiles])
+            }
+            self.url = url; self.scoped = scoped
+        } catch {
+            if scoped { url.stopAccessingSecurityScopedResource() }
+            throw error
+        }
     }
-    deinit { url.stopAccessingSecurityScopedResource() }
+    deinit { if scoped { url.stopAccessingSecurityScopedResource() } }
+}
+private struct DustletFolderPicker: UIViewControllerRepresentable {
+    let picked: (URL?) -> Void
+    func makeCoordinator() -> Coordinator { Coordinator(picked: picked) }
+    func makeUIViewController(context: Context) -> UIDocumentPickerViewController {
+        let picker = UIDocumentPickerViewController(forOpeningContentTypes: [.folder], asCopy: false)
+        picker.allowsMultipleSelection = false
+        picker.delegate = context.coordinator
+        return picker
+    }
+    func updateUIViewController(_ controller: UIDocumentPickerViewController, context: Context) {
+        context.coordinator.picked = picked
+    }
+    final class Coordinator: NSObject, UIDocumentPickerDelegate {
+        var picked: (URL?) -> Void
+        init(picked: @escaping (URL?) -> Void) { self.picked = picked }
+        func documentPicker(_ controller: UIDocumentPickerViewController, didPickDocumentsAt urls: [URL]) { picked(urls.first) }
+        func documentPickerWasCancelled(_ controller: UIDocumentPickerViewController) { picked(nil) }
+    }
 }
 private enum FileMode: String, CaseIterable, Identifiable {
     case duplicates, large, audio
@@ -196,6 +238,8 @@ struct FileStudioView: View {
     @State private var removing = false
     @State private var cancelled = false
     @State private var importer = false
+    @State private var pickedFolder: URL?
+    @State private var choosingFolder = false
     @State private var mode: FileMode = .duplicates
     @State private var scan = FileScan()
     @State private var scanned = false
@@ -226,15 +270,17 @@ struct FileStudioView: View {
                         .listRowInsets(EdgeInsets()).listRowBackground(Color.clear).listRowSeparator(.hidden)
                 }
                 Section {
-                    Button { importer = true } label: { Label("Choose folder", systemImage: "folder") }.disabled(busy)
-                    if let root { Text(root.lastPathComponent).font(.headline) }
+                    Button { pickedFolder = nil; importer = true } label: { Label(LocalizedStringKey(root == nil ? "Choose folder" : "Change folder"), systemImage: "folder.badge.plus") }.disabled(busy || choosingFolder)
+                    if let root { Label(root.lastPathComponent, systemImage: "checkmark.circle.fill").font(.headline).foregroundStyle(DustletBrand.indigo) }
+                    if choosingFolder { ProgressView("Opening selected folder…") }
+                    Text("Open a folder in Files, then tap Open or Select. Some provider locations do not support folder access.").font(.caption).foregroundStyle(.secondary)
                     Text("Only the folder you choose can be scanned. Hidden files, packages and symbolic links are skipped.").font(.caption).foregroundStyle(.secondary)
                     if busy {
                         ProgressView(value: progress)
                         if !removing { Button("Cancel", role: .cancel) { cancelled = true; task?.cancel() }.disabled(cancelled) }
                         else { Text("Removing reviewed files…").font(.caption).foregroundStyle(.secondary) }
                     } else {
-                        Button("Scan folder") { task = Task { await runScan() } }.disabled(root == nil)
+                        Button("Scan folder") { task = Task { await runScan() } }.disabled(root == nil || choosingFolder)
                     }
                     if cancelled && !busy { Text("Scan cancelled. Scan again to get fresh results.").font(.caption).foregroundStyle(.secondary) }
                     if scanned {
@@ -268,18 +314,21 @@ struct FileStudioView: View {
                     }
                     Section {
                         Text(MediaSizing.format(uniqueItems.filter { marked.contains($0.id) }.reduce(0) { $0 + $1.bytes }))
-                        Button("Remove selected files", role: .destructive) { confirm = true }.disabled(marked.isEmpty || busy)
+                        Button("Remove selected files", role: .destructive) { confirm = true }.disabled(marked.isEmpty || busy || choosingFolder)
                         Text("File deletion may be permanent. Keep at least one copy of important files.").font(.caption).foregroundStyle(.secondary)
                     }
                 }
-            }.navigationTitle("File Studio").toolbar { Button("Done") { dismiss() }.disabled(busy) }
-                .interactiveDismissDisabled(busy)
-                .fileImporter(isPresented: $importer, allowedContentTypes: [.folder]) { value in
-                    do {
-                        let url = try value.get()
-                        let newLease = try FolderLease(url)
-                        lease = newLease; scan = FileScan(); scanned = false; marked = []; cancelled = false
-                    } catch { self.error = error.localizedDescription }
+            }.navigationTitle("File Studio").toolbar { Button("Done") { dismiss() }.disabled(busy || choosingFolder) }
+                .interactiveDismissDisabled(busy || choosingFolder)
+                .sheet(isPresented: $importer, onDismiss: {
+                    if let folder = pickedFolder {
+                        pickedFolder = nil
+                        choosingFolder = true
+                        Task { await acceptFolder(folder) }
+                    }
+                }) {
+                    DustletFolderPicker { url in pickedFolder = url; importer = false }
+                        .ignoresSafeArea()
                 }
                 .sheet(item: $audio) { item in
                     if let lease { AudioWorkspace(item: item, lease: lease) }
@@ -309,7 +358,18 @@ struct FileStudioView: View {
                 }
             }.buttonStyle(.plain)
             if item.audio { Button { audio = item } label: { Image(systemName: "waveform") }.buttonStyle(.borderless).accessibilityLabel("Edit audio") }
-        }.disabled(busy)
+        }.disabled(busy || choosingFolder)
+    }
+    @MainActor private func acceptFolder(_ url: URL) async {
+        defer { choosingFolder = false }
+        do {
+            let newLease = try await Task.detached(priority: .userInitiated) { try FolderLease(url) }.value
+            lease = newLease; scan = FileScan(); scanned = false; marked = []; cancelled = false
+            choosingFolder = false
+            task = Task { await runScan() }
+        } catch {
+            self.error = AppLanguage.localized("Cannot access the selected folder") + "\n" + error.localizedDescription
+        }
     }
     @MainActor private func runScan() async {
         guard let lease, !busy else { return }

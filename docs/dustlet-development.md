@@ -42,3 +42,6 @@ Design checkpoint (v0.5.6 build 12): five-tab navigation, shared Soft Indigo com
 
 ## Phase 4 — v1.0.0
 Face ID, share extension, performance, accessibility, all 12 locales, final QA, and only then Apple/App Store workflows. Pending.
+
+## v0.5.7 user feedback repair
+Shared, non-restarting scan across categories, concurrent all-media review, local revision-checked scan cache, categorized filter sheet, native folder selection and auto scan, home wordmark fix, Turkish copy terminology. English/Turkish, unsigned build 13. No Phase 4 yet. iOS background suspension and folder-provider behavior require device testing.

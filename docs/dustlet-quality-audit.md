@@ -59,3 +59,11 @@
 - [x] Added 14 pure Swift assertions for keeper selection, final deletion safeguards and revision snapshots in IPA workflow. CI run 49796592033 passed all assertions. No simulator required.
 - [ ] Broaden automated tests to archive crypto, date-only deadlines, formatting, file providers and output validation.
 - [ ] Final Phase 4 only after repair review: Face ID and share-extension tools, full localization, signing/release readiness.
+
+## User feedback checkpoint — v0.5.7
+- [x] One shared gallery scan per session/library snapshot; category changes and favorites no longer cancel or restart it. Completed results cached locally with revision validation; changed assets are discarded from results, manual refresh updates the library. In-app navigation does not stop work; iOS may suspend work outside the app.
+- [x] Scan choice offers all-media swiping or waiting for the requested category; compact progress while swiping.
+- [x] Colored categorized filter sheet, active selection and counts, sort/month controls.
+- [x] Native folder document picker, explicit folder read/scope validation, automatic scan after selection. Device/provider test pending.
+- [x] Remove duplicate home title; indigo wordmark dot. Replace uncommon Turkish duplicate terminology with kopya/birebir aynı.
+- [ ] Verify on physical device: category switching, favorite changes, restart/cache, concurrent swipe, folder picker On My iPhone/iCloud Drive and third-party providers, all filters, home/wordmark and Turkish terminology. Build pending.

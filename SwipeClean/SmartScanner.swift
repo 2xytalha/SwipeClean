@@ -31,7 +31,7 @@ enum MediaSizing {
         return value.formatted(.number.locale(locale).precision(.fractionLength(0...2))) + " " + units[index]
     }
 }
-struct SmartResults {
+struct SmartResults: Codable {
     var similar = Set<String>()
     var duplicates = Set<String>()
     var blurry = Set<String>()
@@ -55,6 +55,37 @@ struct SmartResults {
     var groupByID: [String: String] = [:]
     var scanned = 0
     var unavailable = 0
+    func restricted(to ids: Set<String>) -> SmartResults {
+        var copy = self
+        copy.similar.formIntersection(ids)
+        copy.duplicates.formIntersection(ids)
+        copy.blurry.formIntersection(ids)
+        copy.dark.formIntersection(ids)
+        copy.overexposed.formIntersection(ids)
+        copy.bestShots.formIntersection(ids)
+        copy.editedSimilar.formIntersection(ids)
+        copy.accidental.formIntersection(ids)
+        copy.raw.formIntersection(ids)
+        copy.closedEyes.formIntersection(ids)
+        copy.similarVideos.formIntersection(ids)
+        copy.duplicateVideos.formIntersection(ids)
+        copy.verifiedGroups = copy.verifiedGroups.filter { ids.contains($0.key) }
+        let groups = Dictionary(grouping: copy.verifiedGroups.keys, by: { copy.verifiedGroups[$0] ?? $0 })
+        let validVerified = Set(groups.values.filter { $0.count > 1 }.flatMap { $0 })
+        copy.verifiedGroups = copy.verifiedGroups.filter { validVerified.contains($0.key) }
+        copy.verifiedPhotos.formIntersection(validVerified)
+        copy.verifiedVideos.formIntersection(validVerified)
+        copy.verifiedBytes = copy.verifiedBytes.filter { validVerified.contains($0.key) }
+        copy.groupByID = copy.groupByID.filter { ids.contains($0.key) }
+        let visual = Dictionary(grouping: copy.groupByID.keys, by: { copy.groupByID[$0] ?? $0 })
+        let validVisual = Set(visual.values.filter { $0.count > 1 }.flatMap { $0 })
+        copy.groupByID = copy.groupByID.filter { validVisual.contains($0.key) }
+        copy.similar.formIntersection(validVisual)
+        copy.bestShots.formIntersection(validVisual)
+        copy.editedSimilar.formIntersection(validVisual)
+        copy.duplicates.formIntersection(validVisual)
+        return copy
+    }
 }
 enum SmartScanner {
     // Bounded local thumbnail scan; no network downloads and no original media changes.

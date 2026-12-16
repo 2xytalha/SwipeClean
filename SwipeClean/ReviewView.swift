@@ -14,6 +14,9 @@ struct ReviewView: View {
             VStack(spacing: 12) {
                 Text("Nothing is deleted until you confirm with iOS. Tap an item to preview or restore it.")
                     .font(.subheadline).foregroundStyle(.secondary).padding(.horizontal)
+                if model.scanProgress != nil {
+                    Label("Finish or cancel the scan before deleting marked media.", systemImage: "shield.lefthalf.filled").font(.caption).foregroundStyle(.secondary).padding(.horizontal)
+                }
                 if model.refreshedReviewCount > 0 {
                     Label("Changed media returned to review", systemImage: "arrow.clockwise").font(.caption).foregroundStyle(.secondary)
                 }
@@ -54,7 +57,7 @@ struct ReviewView: View {
                         } label: {
                             Text("Continue to iOS confirmation").frame(maxWidth: .infinity).padding(8)
                         }
-                        .buttonStyle(.borderedProminent).tint(.red).disabled(model.deleting || Set(confirmedIDs) != Set(model.pending.map(\.localIdentifier)))
+                        .buttonStyle(.borderedProminent).tint(.red).disabled(model.deleting || model.scanProgress != nil || Set(confirmedIDs) != Set(model.pending.map(\.localIdentifier)))
                         Button("Cancel") { confirm = false }.buttonStyle(.bordered)
                     } else {
                         Button(role: .destructive) {
@@ -64,7 +67,7 @@ struct ReviewView: View {
                             if model.deleting { ProgressView().frame(maxWidth: .infinity).padding(8) }
                             else { Text("Delete \(model.pending.count) items").frame(maxWidth: .infinity).padding(8) }
                         }.buttonStyle(.borderedProminent).tint(.red)
-                        .disabled(model.pending.isEmpty || model.deleting)
+                        .disabled(model.pending.isEmpty || model.deleting || model.scanProgress != nil)
                     }
                 }.padding()
             }

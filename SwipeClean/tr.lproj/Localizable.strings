@@ -74,7 +74,7 @@
 "Swipe" = "Kaydır";
 "Screen recordings" = "Ekran kayıtları";
 "Similar photos" = "Benzer fotoğraflar";
-"Possible duplicates" = "Olası yinelenenler";
+"Possible duplicates" = "Olası kopya fotoğraflar";
 "Blurry photos" = "Bulanık fotoğraflar";
 "Large files" = "Büyük dosyalar";
 "Albums" = "Albümler";
@@ -180,7 +180,7 @@
 
 "Possible closed eyes" = "Olası kapalı gözler";
 "Similar videos" = "Benzer videolar";
-"Possible duplicate videos" = "Olası mükerrer videolar";
+"Possible duplicate videos" = "Olası kopya videolar";
 "All burst photos" = "Tüm seri çekimler";
 "Album tools" = "Albüm araçları";
 "Organize photos" = "Fotoğrafları düzenle";
@@ -307,7 +307,7 @@
 "All contacts" = "Tüm kişiler";
 "Incomplete contacts" = "Eksik kişiler";
 "Same phone number" = "Aynı telefon numarası";
-"Possible duplicate contacts" = "Olası mükerrer kişiler";
+"Possible duplicate contacts" = "Olası kopya kişiler";
 "Unnamed contact" = "İsimsiz kişi";
 "Contacts" = "Kişiler";
 "Limited access: editing and restore require full access." = "Sınırlı erişim: düzenleme ve geri yükleme için tam erişim gerekli.";
@@ -334,7 +334,7 @@
 "Encrypted contact archive" = "Şifreli kişi arşivi";
 "Restore contacts as new entries?" = "Kişiler yeni kayıtlar olarak geri yüklensin mi?";
 "Restore contacts" = "Kişileri geri yükle";
-"Exact existing entries are skipped. Other entries may be added as duplicates." = "Birebir mevcut kayıtlar atlanır. Diğer kayıtlar mükerrer olarak eklenebilir.";
+"Exact existing entries are skipped. Other entries may be added as duplicates." = "Birebir mevcut kayıtlar atlanır. Diğer kayıtlar kopya olarak eklenebilir.";
 "Remove marked contacts" = "İşaretli kişileri kaldır";
 "Remove marked contacts?" = "İşaretli kişiler kaldırılsın mı?";
 "Group name" = "Grup adı";
@@ -345,7 +345,7 @@
 "An item changed. Refresh and review again." = "Bir öğe değişti. Yenileyip tekrar incele.";
 "Reviewable events" = "İncelenebilir etkinlikler";
 "Swipe calendar events" = "Etkinlikleri kaydırarak incele";
-"Possible duplicate events" = "Olası mükerrer etkinlikler";
+"Possible duplicate events" = "Olası kopya etkinlikler";
 "Reviews the past two years and next year. Recurring, invited and read-only events are excluded." = "Son iki yıl ve gelecek bir yıl incelenir. Tekrarlayan, davetli ve salt okunur etkinlikler hariç tutulur.";
 "Allow calendar access" = "Takvim erişimine izin ver";
 "Calendar" = "Takvim";
@@ -361,7 +361,7 @@
 "Remove selected reminders" = "Seçili hatırlatıcıları kaldır";
 "Remove selected reminders?" = "Seçili hatırlatıcılar kaldırılsın mı?";
 "Cannot access the selected folder" = "Seçili klasöre erişilemiyor";
-"Duplicate files" = "Mükerrer dosyalar";
+"Duplicate files" = "Kopya dosyalar";
 "Audio files" = "Ses dosyaları";
 "Choose folder" = "Klasör seç";
 "Only the folder you choose can be scanned. Hidden files, packages and symbolic links are skipped." = "Yalnızca seçtiğin klasör taranır. Gizli dosyalar, paketler ve sembolik bağlantılar atlanır.";
@@ -376,7 +376,7 @@
 "Permanently remove selected files?" = "Seçili dosyalar kalıcı olarak kaldırılsın mı?";
 "Files are removed only from the selected folder. This cannot always be undone." = "Dosyalar yalnızca seçili klasörden kaldırılır. İşlem her zaman geri alınamaz.";
 "Edit audio" = "Sesi düzenle";
-"Keep at least one file from each duplicate group" = "Her mükerrer dosya grubundan en az bir dosya sakla";
+"Keep at least one file from each duplicate group" = "Her kopya dosya grubundan en az bir dosyayı sakla.";
 "Play audio" = "Sesi oynat";
 "Pause" = "Duraklat";
 "Prepare trimmed audio" = "Kesilmiş ses dosyasını hazırla";
@@ -388,8 +388,8 @@
 "Save rule" = "Kuralı kaydet";
 "My smart rules" = "Akıllı kurallarım";
 
-"Verified duplicate photos" = "Doğrulanmış mükerrer fotoğraflar";
-"Verified duplicate videos" = "Doğrulanmış mükerrer videolar";
+"Verified duplicate photos" = "Birebir aynı fotoğraflar";
+"Verified duplicate videos" = "Birebir aynı videolar";
 "Cancel scan" = "Taramayı iptal et";
 "Scan required" = "Tarama gerekli";
 "Start a new scan to refresh results." = "Sonuçları yenilemek için yeni tarama başlat.";
@@ -398,7 +398,7 @@
 "Analyzing photos…" = "Fotoğraflar analiz ediliyor…";
 "Analyzing videos…" = "Videolar analiz ediliyor…";
 "Verifying original files…" = "Orijinal dosyalar doğrulanıyor…";
-"Visual matches are suggestions. Verified duplicates use matching original file bytes. Cloud-only or edited media may be skipped." = "Görsel eşleşmeler öneridir. Doğrulanmış mükerrerler orijinal dosya içeriğini karşılaştırır. Yalnızca buluttaki veya düzenlenmiş medya atlanabilir.";
+"Visual matches are suggestions. Verified duplicates use matching original file bytes. Cloud-only or edited media may be skipped." = "Görsel eşleşmeler öneridir. Birebir aynı kopyalar, orijinal dosya içeriğiyle doğrulanır. Yalnızca buluttaki veya düzenlenmiş medya atlanabilir.";
 
 "Choose a group to compare its media. Favorites are protected and at least one item must remain when marking a group." = "Medyayı karşılaştırmak için bir grup seç. Grup içinde işaretleme yaparken favoriler korunur ve en az bir öğe kalmalıdır.";
 "Groups" = "Gruplar";
@@ -474,7 +474,7 @@
 "All-day event" = "Tüm gün etkinliği";
 "This occurrence only" = "Yalnızca bu oluşum";
 "Only the selected occurrences are removed. Future events in a series are kept." = "Yalnızca seçilen oluşumlar kaldırılır. Serinin gelecekteki etkinlikleri korunur.";
-"Select at most one occurrence per recurring series per operation. Duplicate review must retain one matching event." = "Her işlemde tekrarlanan seri başına en fazla bir oluşum seç. Mükerrer incelemesinde en az bir eşleşen etkinlik korunmalıdır.";
+"Select at most one occurrence per recurring series per operation. Duplicate review must retain one matching event." = "Her işlemde tekrarlanan seri başına en fazla bir etkinlik seç. Kopya etkinliklerden en az biri korunmalıdır.";
 "Removing reviewed files…" = "İncelenen dosyalar kaldırılıyor…";
 "Scan cancelled. Scan again to get fresh results." = "Tarama iptal edildi. Güncel sonuçlar için yeniden tara.";
 "Some locations could not be read. Results may be incomplete." = "Bazı konumlar okunamadı. Sonuçlar eksik olabilir.";
@@ -538,3 +538,25 @@
 "Make Dustlet work the way you like." = "Dustlet'i kendi tercihlerine göre ayarla.";
 
 "Swipe right to mark, left to keep. Nothing is deleted until you confirm." = "İşaretlemek için sağa, saklamak için sola kaydır. Onaylamadan hiçbir şey silinmez.";
+
+"Keep reviewing while scanning?" = "Tarama sırasında kaydırmaya devam etmek ister misin?";
+"Swipe all media" = "Tüm medyayı kaydır";
+"Watch scan" = "Tarama durumunu izle";
+"Wait for this category" = "Bu kategorinin sonuçlarını bekle";
+"One scan analyzes all categories. You can keep swiping while it runs; changing categories will not restart it." = "Tek tarama tüm kategorileri analiz eder. Tarama sürerken kaydırmaya devam edebilirsin; kategori değiştirmek taramayı yeniden başlatmaz.";
+"Library changed. Unaffected results are kept; scan again to update." = "Galeri değişti. Geçerli sonuçlar korundu; güncellemek için yeniden tara.";
+"Scan entire library" = "Tüm galeriyi tara";
+"Filters" = "Filtreler";
+"Scan details" = "Tarama ayrıntıları";
+"Choose a category or refine the current review." = "Bir kategori seç veya mevcut incelemeyi filtrele.";
+"Library" = "Galeri";
+"Similar and identical" = "Benzerler ve kopyalar";
+"Photo quality" = "Fotoğraf kalitesi";
+"Special formats" = "Özel biçimler";
+"Clear album or burst filter" = "Albüm veya seri çekim filtresini temizle";
+"Scanning…" = "Taranıyor…";
+"Change folder" = "Klasörü değiştir";
+"Opening selected folder…" = "Seçilen klasör açılıyor…";
+"Open a folder in Files, then tap Open or Select. Some provider locations do not support folder access." = "Dosyalar'da bir klasörü aç, ardından Aç veya Seç'e dokun. Bazı dosya sağlayıcıları klasör erişimini desteklemez.";
+
+"Finish or cancel the scan before deleting marked media." = "İşaretlenen medyayı silmeden önce taramayı tamamla veya iptal et.";

@@ -89,6 +89,10 @@ final class LibraryModel: ObservableObject {
     @Published private(set) var scanResults = SmartResults()
     @Published private(set) var scanProgress: Double? = nil
     @Published private(set) var scanFinished = false
+    @Published private(set) var scanNeedsRefresh = false
+    private var categoryCounts: [MediaFilter: Int] = [:]
+    @Published private(set) var lastScanDate: Date?
+    private var scannedRevisions: [String: AssetRevision] = [:]
     @Published private(set) var scanStage: ScanStage = .photos
     @Published private(set) var scanCancelled = false
     enum ScanStage: String { case photos, videos, verifying }
@@ -137,6 +141,7 @@ final class LibraryModel: ObservableObject {
             reindex()
         }
         if let data = UserDefaults.standard.data(forKey: "SwipeClean.history"), let saved = try? JSONDecoder().decode([CleanupRecord].self, from: data) { deletionHistory = saved }
+        restoreScanCache()
         reload()
         observer = LibraryChangeObserver { [weak self] in
             Task { @MainActor in
@@ -170,7 +175,15 @@ final class LibraryModel: ObservableObject {
         default: category.matches(asset)
         }
     }
-    func count(_ category: MediaFilter) -> Int { assets.lazy.filter { self.matches($0, category) }.count }
+    func count(_ category: MediaFilter) -> Int {
+        if category == .personal { return assets.lazy.filter { self.matches($0, category) }.count }
+        return categoryCounts[category] ?? 0
+    }
+    private func refreshCategoryCounts() {
+        categoryCounts = Dictionary(uniqueKeysWithValues: MediaFilter.allCases.filter { $0 != .personal }.map { category in
+            (category, assets.lazy.filter { self.matches($0, category) }.count)
+        })
+    }
     var keptCount: Int { decisions.filter { !$0.delete && assetByID[$0.id] != nil }.count }
     var totalReviewed: Int { decisions.filter { assetByID[$0.id] != nil }.count }
     var totalDeleted: Int { deletionHistory.reduce(0) { $0 + $1.count } }
@@ -185,8 +198,7 @@ final class LibraryModel: ObservableObject {
         do {
             try await PHPhotoLibrary.shared().performChanges { PHAssetChangeRequest(for: asset).isFavorite = value }
             favoriteOverrides[asset.localIdentifier] = value
-            cancelScan()
-            scanFinished = false; scanResults = SmartResults()
+            // Favoriting must not cancel the shared scan.
             reload()
         } catch { self.error = error.localizedDescription }
     }
@@ -209,32 +221,70 @@ final class LibraryModel: ObservableObject {
         }
         select(.personal)
     }
-    private struct AssetRevision: Equatable {
+    private struct AssetRevision: Codable, Equatable {
         let id: String
         let modified: Date?
-        let favorite: Bool
         let width: Int
         let height: Int
         let duration: Double
     }
     private func revisions(_ items: [PHAsset]) -> [AssetRevision] {
-        items.map { AssetRevision(id: $0.localIdentifier, modified: $0.modificationDate, favorite: $0.isFavorite, width: $0.pixelWidth, height: $0.pixelHeight, duration: $0.duration) }
+        items.map { AssetRevision(id: $0.localIdentifier, modified: $0.modificationDate, width: $0.pixelWidth, height: $0.pixelHeight, duration: $0.duration) }
+    }
+    private struct ScanCache: Codable {
+        let version: Int
+        let date: Date
+        let revisions: [String: AssetRevision]
+        let results: SmartResults
+    }
+    private static var scanCacheURL: URL {
+        FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+            .appendingPathComponent("DustletScan", isDirectory: true).appendingPathComponent("results-v1.json")
+    }
+    private func restoreScanCache() {
+        guard authorized else { return }
+        guard let data = try? Data(contentsOf: Self.scanCacheURL),
+              let cached = try? JSONDecoder().decode(ScanCache.self, from: data), cached.version == 1 else { return }
+        scanResults = cached.results
+        scannedRevisions = cached.revisions
+        lastScanDate = cached.date
+        scanFinished = true
+    }
+    private func saveScanCache() {
+        guard scanFinished, let date = lastScanDate else { return }
+        let cache = ScanCache(version: 1, date: date, revisions: scannedRevisions, results: scanResults)
+        let url = Self.scanCacheURL
+        saveQueue.async {
+            do {
+                try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+                try JSONEncoder().encode(cache).write(to: url, options: [.atomic, .completeFileProtection])
+                var directory = url.deletingLastPathComponent()
+                var values = URLResourceValues(); values.isExcludedFromBackup = true
+                try? directory.setResourceValues(values)
+            } catch { /* Cache is optional; review decisions are stored separately. */ }
+        }
+    }
+    private func discardScanCache() {
+        let url = Self.scanCacheURL
+        saveQueue.async { try? FileManager.default.removeItem(at: url) }
     }
     func cancelScan() {
         guard let task = scanTask else { return }
         scanCancelled = true
         task.cancel()
     }
+    func ensureScan() {
+        guard !scanFinished, scanTask == nil, !scanCancelled else { return }
+        startScan()
+    }
     func startScan() {
         guard authorized, scanTask == nil else { return }
         scanProgress = 0
-        scanFinished = false
+        // Preserve valid previous results until a new scan completes.
         scanCancelled = false
         scanStage = .photos
-        scanResults = SmartResults()
-        rebuildQueue()
         let snapshot = assets
-        let revision = revisions(snapshot)
+        let revision = Dictionary(uniqueKeysWithValues: revisions(snapshot).map { ($0.id, $0) })
         let images = snapshot.filter { $0.mediaType == .image }
         let videos = snapshot.filter { $0.mediaType == .video }
         scanTask = Task {
@@ -255,12 +305,49 @@ final class LibraryModel: ObservableObject {
             }
             let result = await withTaskCancellationHandler(operation: { await worker.value }, onCancel: { worker.cancel() })
             let cancelled = Task.isCancelled
-            scanFinished = !cancelled && authorized && revisions(assets) == revision
-            scanResults = scanFinished ? result : SmartResults()
+            if !cancelled && authorized {
+                let current = Dictionary(uniqueKeysWithValues: revisions(assets).map { ($0.id, $0) })
+                let unchanged = Set(revision.compactMap { id, value in current[id] == value ? id : nil })
+                scanResults = result.restricted(to: unchanged)
+                scannedRevisions = revision.filter { unchanged.contains($0.key) }
+                scanNeedsRefresh = current != scannedRevisions
+                scanFinished = true
+                lastScanDate = Date()
+                reconcileScannedGroups()
+                refreshCategoryCounts()
+                saveScanCache()
+            }
             scanProgress = nil
             scanTask = nil
             rebuildQueue(); rebuildPending()
         }
+    }
+    // If normal swiping marked every member before analysis completed, return one
+    // to the review queue and persist a keeper constraint for the other marks.
+    private func reconcileScannedGroups() {
+        var marked = Set(decisions.filter(\.delete).map(\.id))
+        var returned = Set<String>()
+        let index = Dictionary(decisions.enumerated().map { ($0.element.id, $0.offset) }, uniquingKeysWith: { _, last in last })
+        let verified = Dictionary(grouping: scanResults.verifiedGroups.keys, by: { scanResults.verifiedGroups[$0] ?? $0 }).values.map { $0.sorted() }
+        let visual = Dictionary(grouping: scanResults.groupByID.keys, by: { scanResults.groupByID[$0] ?? $0 }).values.map { $0.sorted() }
+        var changed = false
+        for group in verified + visual where group.count > 1 {
+            let available = group.filter { assetByID[$0] != nil }
+            guard available.count > 1, available.contains(where: { marked.contains($0) }) else { continue }
+            let keeper = available.first(where: { !marked.contains($0) }) ?? available[0]
+            if marked.remove(keeper) != nil { returned.insert(keeper); changed = true }
+            for id in available where marked.contains(id) {
+                guard let i = index[id], decisions[i].keeperID == nil else { continue }
+                decisions[i].keeperID = keeper
+                changed = true
+            }
+        }
+        if !returned.isEmpty {
+            for id in returned { intelligence.remove(id) }
+            decisions.removeAll { returned.contains($0.id) && $0.delete }
+            refreshedReviewCount += returned.count
+        }
+        if changed { reindex(); persist() }
     }
     private func rebuildQueue() {
         let matches = assets.filter { self.matches($0, filter) &&
@@ -376,7 +463,9 @@ final class LibraryModel: ObservableObject {
         guard authorized else {
             cancelScan()
             assets = []; assetByID = [:]; monthByID = [:]; months = []; albums = []
-            scanFinished = false; scanResults = SmartResults()
+            scanFinished = false; scanNeedsRefresh = false; lastScanDate = nil; scannedRevisions = [:]; scanResults = SmartResults()
+            discardScanCache()
+            categoryCounts = [:]
             rebuildQueue(); rebuildPending(); return
         }
         let options = PHFetchOptions()
@@ -390,7 +479,14 @@ final class LibraryModel: ObservableObject {
         result.enumerateObjects { asset, _, _ in items.append(asset) }
         let changed = revisions(assets) != revisions(items)
         assets = items
-        if changed { cancelScan(); scanFinished = false; scanResults = SmartResults() }
+        if scanFinished && (changed || assets.isEmpty) {
+            let current = Dictionary(uniqueKeysWithValues: revisions(items).map { ($0.id, $0) })
+            let unchanged = Set(scannedRevisions.compactMap { id, value in current[id] == value ? id : nil })
+            scanResults = scanResults.restricted(to: unchanged)
+            scannedRevisions = scannedRevisions.filter { unchanged.contains($0.key) }
+            scanNeedsRefresh = current != scannedRevisions
+            saveScanCache()
+        }
         favoriteOverrides = [:]
         var userAlbums: [AlbumEntry] = []
         PHAssetCollection.fetchAssetCollections(with: .album, subtype: .any, options: nil).enumerateObjects { collection, _, _ in
@@ -414,6 +510,7 @@ final class LibraryModel: ObservableObject {
             } else { self.albumID = nil }
         }
         revalidateReview()
+        refreshCategoryCounts()
         rebuildQueue()
         rebuildPending()
     }
@@ -495,6 +592,7 @@ final class LibraryModel: ObservableObject {
     }
     func deleteReviewed(_ ids: [String]) async {
         guard !deleting else { return }
+        guard scanProgress == nil else { error = AppLanguage.localized("Finish or cancel the scan before deleting marked media."); return }
         deletedCount = nil
         reload()
         let reviewed = Set(ids)

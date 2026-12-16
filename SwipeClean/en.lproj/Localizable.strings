@@ -538,3 +538,25 @@
 "Make Dustlet work the way you like." = "Make Dustlet work the way you like.";
 
 "Swipe right to mark, left to keep. Nothing is deleted until you confirm." = "Swipe right to mark, left to keep. Nothing is deleted until you confirm.";
+
+"Keep reviewing while scanning?" = "Keep reviewing while scanning?";
+"Swipe all media" = "Swipe all media";
+"Watch scan" = "Watch scan";
+"Wait for this category" = "Wait for this category";
+"One scan analyzes all categories. You can keep swiping while it runs; changing categories will not restart it." = "One scan analyzes all categories. You can keep swiping while it runs; changing categories will not restart it.";
+"Library changed. Unaffected results are kept; scan again to update." = "Library changed. Unaffected results are kept; scan again to update.";
+"Scan entire library" = "Scan entire library";
+"Filters" = "Filters";
+"Scan details" = "Scan details";
+"Choose a category or refine the current review." = "Choose a category or refine the current review.";
+"Library" = "Library";
+"Similar and identical" = "Similar and identical";
+"Photo quality" = "Photo quality";
+"Special formats" = "Special formats";
+"Clear album or burst filter" = "Clear album or burst filter";
+"Scanning…" = "Scanning…";
+"Change folder" = "Change folder";
+"Opening selected folder…" = "Opening selected folder…";
+"Open a folder in Files, then tap Open or Select. Some provider locations do not support folder access." = "Open a folder in Files, then tap Open or Select. Some provider locations do not support folder access.";
+
+"Finish or cancel the scan before deleting marked media." = "Finish or cancel the scan before deleting marked media.";
