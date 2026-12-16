@@ -16,7 +16,7 @@ struct GuideView: View {
             ("trash", "Review before deleting", "The review button opens your deletion list. Restore items or continue to the iOS confirmation.")
         ]
         let home: [(String, LocalizedStringKey, LocalizedStringKey)] = [
-            ("sparkles", "Welcome to SwipeClean", "Make space for what matters."),
+            ("sparkles", "Welcome to Dustlet", "Make space for what matters."),
             ("square.grid.2x2", "Smart cleaning", "Choose a category on Home to open its own swipe queue. Similarity and blur suggestions are not automatic deletions."),
             ("chart.bar.xaxis", "Your statistics", "The Statistics tab shows review progress, deleted items and cleanup history.")
         ]

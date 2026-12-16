@@ -1,8 +1,8 @@
-name: Build iOS IPA
+name: Build Dustlet unsigned IPA
 on:
   workflow_dispatch:
   push:
-    branches: [main]
+    branches: [dustlet]
     paths:
       - 'SwipeClean/**'
       - 'scripts/**'
@@ -28,19 +28,19 @@ jobs:
       - name: Build unsigned device app
         run: |
           set -o pipefail
-          xcodebuild -project SwipeClean.xcodeproj -scheme SwipeClean -configuration Release -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath build CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" build
+          xcodebuild -project Dustlet.xcodeproj -scheme Dustlet -configuration Release -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath build CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" build
       - name: Package unsigned IPA
         run: |
           mkdir -p Payload
-          cp -R build/Build/Products/Release-iphoneos/SwipeClean.app Payload/
-          test -f Payload/SwipeClean.app/SwipeClean
-          /usr/bin/file Payload/SwipeClean.app/SwipeClean
-          /usr/bin/zip -qry SwipeClean-unsigned.ipa Payload
-          unzip -t SwipeClean-unsigned.ipa
+          cp -R build/Build/Products/Release-iphoneos/Dustlet.app Payload/
+          test -f Payload/Dustlet.app/Dustlet
+          /usr/bin/file Payload/Dustlet.app/Dustlet
+          /usr/bin/zip -qry Dustlet-unsigned.ipa Payload
+          unzip -t Dustlet-unsigned.ipa
       - name: Upload IPA
         uses: actions/upload-artifact@v4
         with:
-          name: SwipeClean-unsigned
-          path: SwipeClean-unsigned.ipa
+          name: Dustlet-unsigned
+          path: Dustlet-unsigned.ipa
           if-no-files-found: error
           retention-days: 14
