@@ -35,7 +35,7 @@
 - [ ] Validate multiple saved rules, reference search scope, learning reset/undo and storage-goal recommendations.
 
 ## Repair C — People, Life, Files
-- [x] Complementary phone/email union with label preservation when remaining vCard-visible fields match; preview, same-container and unified-contact checks, group membership union, encrypted pre-change backup. Build/device QA pending.
+- [x] Complementary phone/email union with label preservation when remaining vCard-visible fields match; preview, same-container and unified-contact checks, group membership union, encrypted pre-change backup. Build 49790782465 succeeded; device QA pending.
 - [ ] Verify account-specific fields and linked records on device; block unresolved conflicts, do not claim exhaustive merge.
 - [x] Explicit compact, Türkiye +90 and US/Canada +1 formatting, preview and confirmation; ambiguous and extension-bearing numbers unchanged.
 - [ ] Device validation; broader international numbering coverage remains limited.
@@ -43,9 +43,12 @@
 - [ ] Verify correct/wrong password, tamper detection, cross-device transfer, large archive performance and restoration fidelity.
 - [x] Contact removal, phone formatting and merge re-fetch records and compare displayed vCard snapshots; explicit formatting confirmation and full-access check; restore refreshes existing records.
 - [ ] Device-test stale records, linked accounts, group membership, large contact lists and permissions; vCard is not a complete account backup.
-- [ ] Calendar/Reminders: recurring-item decisions and occurrence/series boundaries, time zone and due-date correctness, safe review and permission changes. Recurring/invited events currently excluded deliberately.
-- [ ] File provider behavior: security-scoped lifetimes, scan errors, cancellation, recheck retained duplicate and target before deletion; do not promise recovery.
-- [ ] Audio trim/playback preview and output duration verification.
+- [x] Review editable recurring event occurrences with explicit occurrence-only deletion, occurrence identity and fresh metadata checks; one occurrence per series per operation. Invited events remain excluded. Duplicate review requires a surviving match. Date-only reminders become overdue after local due-day end, with due-calendar timezone resolution and fresh snapshot checks; recurring reminders remain excluded.
+- [ ] Validate EventKit recurring occurrence IDs, calendar providers, all-day dates, DST and permissions on device.
+- [x] Folder access lease retained during scan, deletion and audio editing; incomplete scans and cancellation shown. Fresh file metadata and original scanned hashes checked for both retained and removed copy under coordinated access, across all file filters. Permanent deletion warning retained.
+- [ ] Validate Files/iCloud/third-party providers, moved files and failed coordination on device.
+- [x] Original/selected-range/output playback, duration and byte display, cancellable trim, output duration and audio-track validation, cleanup of failed files.
+- [ ] Validate audio formats, range accuracy, cancellation and export on device.
 
 ## Cross-cutting
 - [ ] Consistent navigation and brand system, accessibility (Dynamic Type, VoiceOver, Reduce Motion), error states, onboarding and localized permissions.

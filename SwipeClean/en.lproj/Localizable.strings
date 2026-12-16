@@ -468,3 +468,21 @@
 "Restoring adds new entries; existing exact matches are skipped. Groups and account-specific data may not be restored." = "Restoring adds new entries; existing exact matches are skipped. Groups and account-specific data may not be restored.";
 "Import" = "Import";
 "Incorrect password or damaged backup" = "Incorrect password or damaged backup";
+
+"Reviews the past two years and next year. Recurring events are reviewed one occurrence at a time. Invited and read-only events are excluded." = "Reviews the past two years and next year. Recurring events are reviewed one occurrence at a time. Invited and read-only events are excluded.";
+"Only editable, non-recurring reminders are shown. Date-only tasks become overdue after their due day ends." = "Only editable, non-recurring reminders are shown. Date-only tasks become overdue after their due day ends.";
+"All-day event" = "All-day event";
+"This occurrence only" = "This occurrence only";
+"Only the selected occurrences are removed. Future events in a series are kept." = "Only the selected occurrences are removed. Future events in a series are kept.";
+"Select at most one occurrence per recurring series per operation. Duplicate review must retain one matching event." = "Select at most one occurrence per recurring series per operation. Duplicate review must retain one matching event.";
+"Removing reviewed files…" = "Removing reviewed files…";
+"Scan cancelled. Scan again to get fresh results." = "Scan cancelled. Scan again to get fresh results.";
+"Some locations could not be read. Results may be incomplete." = "Some locations could not be read. Results may be incomplete.";
+"No matches in scanned files" = "No matches in scanned files";
+"Original duration" = "Original duration";
+"Selected duration" = "Selected duration";
+"Reset range" = "Reset range";
+"Output duration" = "Output duration";
+"Output size" = "Output size";
+"Play trimmed audio" = "Play trimmed audio";
+"The result is a separate temporary copy. Share or save it before closing this screen." = "The result is a separate temporary copy. Share or save it before closing this screen.";

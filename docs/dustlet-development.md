@@ -24,7 +24,9 @@ The audit in docs/dustlet-quality-audit.md is the source of truth for unfinished
 
 Repair B checkpoint (v0.5.2 build 8): target bitrate encoder with full-duration/audio-track checks, actual output dimensions/FPS, shared preview zoom, before/after video players, trim and frame previews, individual save, photo cancellation. Build 49789209677 succeeded; device testing pending. No new phase.
 
-Repair C1 checkpoint (v0.5.3 build 9): safe complementary phone/email merge with preview, same-account checks and group preservation, region-aware formatting, stale-record revalidation, portable password-encrypted vCard archive and local archive cleanup. Build/device QA pending. Calendar and Files remain in repair C2.
+Repair C1 checkpoint (v0.5.3 build 9): safe complementary phone/email merge with preview, same-account checks and group preservation, region-aware formatting, stale-record revalidation, portable password-encrypted vCard archive and local archive cleanup. Build 49790782465 succeeded; device QA pending.
+
+Repair C2 checkpoint (v0.5.4 build 10): recurring calendar occurrence review, date-only due semantics, fresh deletion checks, scoped folder lease and coordinated duplicate revalidation, incomplete scan reporting, audio range preview and verified export. Build/device QA pending. No Phase 4.
 
 ## Remaining quality gaps (audit before final)
 - Multiple named rules implemented in phase 3 (up to 50); device QA pending.

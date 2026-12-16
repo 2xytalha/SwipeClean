@@ -468,3 +468,21 @@
 "Restoring adds new entries; existing exact matches are skipped. Groups and account-specific data may not be restored." = "Geri yükleme yeni kayıtlar ekler; birebir eşleşenler atlanır. Gruplar ve hesaba özgü veriler geri yüklenmeyebilir.";
 "Import" = "İçe aktar";
 "Incorrect password or damaged backup" = "Yanlış parola veya hasarlı yedek";
+
+"Reviews the past two years and next year. Recurring events are reviewed one occurrence at a time. Invited and read-only events are excluded." = "Son iki yıl ve gelecek bir yıl incelenir. Tekrarlanan etkinlikler tek oluşum olarak incelenir. Davetli ve salt okunur etkinlikler hariçtir.";
+"Only editable, non-recurring reminders are shown. Date-only tasks become overdue after their due day ends." = "Yalnızca düzenlenebilir, tekrarlanmayan hatırlatıcılar gösterilir. Saati olmayan görevler, son tarih günü bitince gecikmiş sayılır.";
+"All-day event" = "Tüm gün etkinliği";
+"This occurrence only" = "Yalnızca bu oluşum";
+"Only the selected occurrences are removed. Future events in a series are kept." = "Yalnızca seçilen oluşumlar kaldırılır. Serinin gelecekteki etkinlikleri korunur.";
+"Select at most one occurrence per recurring series per operation. Duplicate review must retain one matching event." = "Her işlemde tekrarlanan seri başına en fazla bir oluşum seç. Mükerrer incelemesinde en az bir eşleşen etkinlik korunmalıdır.";
+"Removing reviewed files…" = "İncelenen dosyalar kaldırılıyor…";
+"Scan cancelled. Scan again to get fresh results." = "Tarama iptal edildi. Güncel sonuçlar için yeniden tara.";
+"Some locations could not be read. Results may be incomplete." = "Bazı konumlar okunamadı. Sonuçlar eksik olabilir.";
+"No matches in scanned files" = "Taranan dosyalarda eşleşme yok";
+"Original duration" = "Orijinal süre";
+"Selected duration" = "Seçilen süre";
+"Reset range" = "Aralığı sıfırla";
+"Output duration" = "Çıktı süresi";
+"Output size" = "Çıktı boyutu";
+"Play trimmed audio" = "Kesilmiş sesi oynat";
+"The result is a separate temporary copy. Share or save it before closing this screen." = "Sonuç ayrı bir geçici kopyadır. Bu ekranı kapatmadan önce paylaş veya kaydet.";
