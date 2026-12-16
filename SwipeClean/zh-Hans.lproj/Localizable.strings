@@ -107,7 +107,7 @@
 "Undo and preview" = "撤销与预览";
 "Review before deleting" = "删除前检查";
 "The review button opens your deletion list. Restore items or continue to the iOS confirmation." = "检查按钮打开删除列表。可恢复项目或继续进行 iOS 确认。";
-"Welcome to SwipeClean" = "欢迎使用 SwipeClean";
+"Welcome to Dustlet" = "欢迎使用 Dustlet";
 "Choose a category on Home to open its own swipe queue. Similarity and blur suggestions are not automatic deletions." = "在首页选择分类即可进入专属滑动队列。相似或模糊建议不会自动删除照片。";
 "Your statistics" = "你的统计";
 "The Statistics tab shows review progress, deleted items and cleanup history." = "统计标签显示检查进度、已删除项目及清理历史。";
@@ -154,3 +154,5 @@
 "Ruby" = "红宝石";
 "Estimated lifetime cleanup" = "累计预计清理空间";
 "Storage is reclaimed after Recently Deleted is emptied." = "清空最近删除相册后释放存储空间。";
+"Dark photos" = "过暗照片";
+"Overexposed photos" = "过曝照片";
