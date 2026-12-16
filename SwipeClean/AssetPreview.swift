@@ -8,7 +8,9 @@ struct AssetPreview: View {
     var cardMode = false
     var autoplay = false
     var onReady: (Bool) -> Void = { _ in }
+    var passive = false
     @State private var image: UIImage?
+    @State private var imageRevision: String?
     @State private var failed = false
     @State private var imageRequest: PHImageRequestID?
     @State private var cardSubscription: UUID?
@@ -23,10 +25,10 @@ struct AssetPreview: View {
     var body: some View {
         GeometryReader { geometry in
             ZStack {
-                Color.black.opacity(0.92)
+                Color.black.opacity(cardMode ? 1 : 0.92)
                 if playing, let player {
                     VideoPlayer(player: player)
-                } else if let image {
+                } else if let image = displayImage {
                     Image(uiImage: image)
                         .resizable()
                         .aspectRatio(contentMode: thumbnail ? .fill : .fit)
@@ -36,14 +38,14 @@ struct AssetPreview: View {
                     VStack(spacing: 8) {
                         Image(systemName: "icloud.slash")
                         Text("Preview unavailable").font(.caption)
-                        if !thumbnail {
+                        if !thumbnail && !passive {
                             Button(autoLoadCloudPreviews ? LocalizedStringKey("Retry") : LocalizedStringKey("Load from iCloud")) { load(size: geometry.size, allowNetwork: true) }
                         }
                     }.foregroundStyle(.white)
                 } else {
                     ProgressView().tint(.white)
                 }
-                if asset.mediaType == .video, image != nil, !playing {
+                if !passive, asset.mediaType == .video, displayImage != nil, !playing {
                     if thumbnail {
                         Image(systemName: "play.circle.fill").font(.title2).foregroundStyle(.white)
                     } else {
@@ -69,19 +71,28 @@ struct AssetPreview: View {
             .onChange(of: scenePhase) { _, phase in if phase != .active { player?.pause() } }
         }
     }
+    // A card can be constructed in the same frame in which it is promoted.
+    // Read its own revision-keyed buffer directly, rather than showing a blank
+    // frame while waiting for onAppear to subscribe.
+    private var displayImage: UIImage? {
+        if imageRevision == CardImageCache.revisionKey(asset), let image { return image }
+        if cardMode { return CardImageCache.shared.cachedPreview(asset, allowNetwork: autoLoadCloudPreviews) }
+        return nil
+    }
     private func load(size: CGSize, allowNetwork: Bool = false) {
         cancel()
         let token = generation
         failed = false
         videoFailed = false
-        image = nil
-        onReady(false)
+        imageRevision = CardImageCache.revisionKey(asset)
+        image = cardMode ? CardImageCache.shared.cachedPreview(asset, allowNetwork: allowNetwork) : nil
+        onReady(image != nil)
         if cardMode {
             cardSubscription = CardImageCache.shared.observe(asset, allowNetwork: allowNetwork) { result in
                 guard generation == token else { return }
                 if let result {
                     image = result; failed = false; onReady(true)
-                    if autoplay && asset.mediaType == .video && !playing && videoRequest == nil && !videoFailed { play(allowNetwork: allowNetwork) }
+                    if !passive && autoplay && asset.mediaType == .video && !playing && videoRequest == nil && !videoFailed { play(allowNetwork: allowNetwork) }
                 } else { failed = true; onReady(false) }
             }
             return

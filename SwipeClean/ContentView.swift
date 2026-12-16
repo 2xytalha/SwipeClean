@@ -339,6 +339,7 @@ struct ContentView: View {
                             dashboard
                             if let asset = model.remaining.first {
                                 SwipeDeck(asset: asset, model: model).id(asset.localIdentifier)
+                                    .transition(.identity)
                             } else if model.scanProgress != nil && !model.resultsReady(model.filter) {
                                 Spacer()
                                 ProgressView(value: model.scanProgress ?? 0)

@@ -51,6 +51,9 @@ final class CardImageCache {
         prune()
         pump()
     }
+    func cachedPreview(_ asset: PHAsset, allowNetwork: Bool) -> UIImage? {
+        images[item(asset, network: allowNetwork).key]
+    }
     @discardableResult
     func observe(_ asset: PHAsset, allowNetwork: Bool, completion: @escaping (UIImage?) -> Void) -> UUID {
         let entry = item(asset, network: allowNetwork)
@@ -82,7 +85,10 @@ final class CardImageCache {
     }
     private var prioritized: [Item] {
         var seen = Set<Key>()
-        return (listeners.values.map(\.item) + window).filter { seen.insert($0.key).inserted }
+        let visible = listeners.values.map(\.item)
+        let visibleKeys = Set(visible.map(\.key))
+        let ordered = window.filter { visibleKeys.contains($0.key) } + visible + window
+        return ordered.filter { seen.insert($0.key).inserted }
     }
     private func cancel(_ key: Key) {
         if let flight = flights.removeValue(forKey: key) { manager.cancelImageRequest(flight.request) }

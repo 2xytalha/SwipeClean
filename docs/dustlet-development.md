@@ -56,3 +56,6 @@ Revision-aware rolling swipe preview buffer, up to 10 cards, three concurrent re
 
 ## v0.5.10
 Swipe hot-path repair: group and marked-ID indices, cached review totals, off-main album/RAW lookup, cached UI mark eligibility plus final safety recheck, asynchronous display preparation, coalesced review/learning persistence. Build 16 unsigned. Device frame-time profiling and verification pending.
+
+## v0.5.11
+Screen-recording-driven transition repair: real next-card layer, revision-aware immediate preview promotion, opaque card, 160 ms outgoing animation and nonanimated commit, stable card dimensions, no stale image substitution. Build 17 unsigned. v0.5.10 successful; new device validation pending.

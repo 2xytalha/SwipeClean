@@ -21,6 +21,7 @@ struct SwipeDeck: View {
     @State private var sourceNames: [String] = []
     @State private var hasRaw = false
     @State private var markAllowed = false
+    @State private var exitTask: Task<Void, Never>?
 
     private enum Action {
         case keep, delete, favorite, unfavorite
@@ -44,6 +45,11 @@ struct SwipeDeck: View {
         VStack(spacing: 10) {
             ZStack {
                 RoundedRectangle(cornerRadius: 26).fill(Color.accentColor.opacity(0.10)).padding(6).offset(y: 6)
+                if let next = model.upcoming.dropFirst().first {
+                    NextSwipeCard(asset: next)
+                        .id(CardImageCache.revisionKey(next))
+                        .allowsHitTesting(false).accessibilityHidden(true)
+                }
                 ZStack(alignment: .bottomLeading) {
                     AssetPreview(asset: asset, cardMode: true, autoplay: autoplay, onReady: { ready = $0 })
                     LinearGradient(colors: [.clear, .black.opacity(0.8)], startPoint: .center, endPoint: .bottom).allowsHitTesting(false)
@@ -88,7 +94,8 @@ struct SwipeDeck: View {
                     }
                 }
                     .clipShape(RoundedRectangle(cornerRadius: 26))
-                    .overlay { RoundedRectangle(cornerRadius: 26).strokeBorder(.white.opacity(0.12)) }
+                    .overlay { RoundedRectangle(cornerRadius: 26).strokeBorder(.white.opacity(0.12)).allowsHitTesting(false) }
+                    .overlay(alignment: .topTrailing) { cardActions }
                     .offset(offset).rotationEffect(.degrees(reduceMotion ? 0 : Double(offset.width/28)))
                     .simultaneousGesture(DragGesture(minimumDistance: 18)
                         .onChanged { value in
@@ -109,7 +116,7 @@ struct SwipeDeck: View {
                             } else { reset() }
                         })
                     .simultaneousGesture(TapGesture(count: 2).onEnded { if !committing { preview = true } })
-            }.frame(maxHeight: .infinity)
+            }.frame(maxHeight: .infinity).clipped()
             HStack(spacing: 7) {
                 control("xmark", "Delete", .red, prominent: true) { perform(.delete) }.disabled(!canDelete)
                 control("arrow.uturn.backward", "Undo", .secondary) { model.undo() }.disabled(model.decisions.isEmpty)
@@ -119,13 +126,9 @@ struct SwipeDeck: View {
                 control("arrow.up.left.and.arrow.down.right", "Full screen", .secondary) { preview = true }
                 control("checkmark", "Keep", Color.accentColor, prominent: true) { perform(.keep) }
             }.frame(maxWidth: .infinity).environment(\.layoutDirection, .leftToRight).disabled(committing)
-            if ready && !markAllowed {
-                Label("Protected from marking", systemImage: "lock.shield").font(.caption).foregroundStyle(.secondary)
-            }
-            if asset.mediaSubtypes.contains(.photoLive) || hasRaw {
-                Button { mediaActions = true } label: { Label("Media actions", systemImage: "ellipsis.circle").font(.subheadline) }.disabled(committing)
-            }
+
         }
+        .onDisappear { exitTask?.cancel() }
         .accessibilityAction(named: Text("Keep")) { perform(.keep) }
         .accessibilityAction(named: Text("Mark for deletion")) { if canDelete { perform(.delete) } }
         .accessibilityAction(named: Text("Add to favorites")) { perform(.favorite) }
@@ -157,6 +160,21 @@ struct SwipeDeck: View {
         .onChange(of: model.protectFavorites) { _, _ in markAllowed = model.canMark(asset) }
         .onChange(of: model.favorite(asset)) { _, _ in markAllowed = model.canMark(asset) }
     }
+    private var cardActions: some View {
+        HStack(spacing: 8) {
+            if ready && !markAllowed {
+                Image(systemName: "lock.shield").font(.caption.weight(.semibold)).padding(10)
+                    .background(.black.opacity(0.65), in: Circle()).foregroundStyle(.white)
+                    .accessibilityLabel("Protected from marking")
+            }
+            if asset.mediaSubtypes.contains(.photoLive) || hasRaw {
+                Button { mediaActions = true } label: {
+                    Image(systemName: "ellipsis.circle.fill").font(.title2).foregroundStyle(.white)
+                        .padding(8).background(.black.opacity(0.55), in: Circle())
+                }.buttonStyle(.plain).accessibilityLabel("Media actions").disabled(committing)
+            }
+        }.padding(12)
+    }
     private func reset() {
         withAnimation(reduceMotion ? nil : .spring(response: 0.27, dampingFraction: 0.82)) { offset = .zero; effect = nil; burst = false }
     }
@@ -169,14 +187,17 @@ struct SwipeDeck: View {
         if action == .keep || action == .delete {
             let sign: CGFloat = (action == .keep) != reverse ? 1 : -1
             if reduceMotion {
-                model.decide(asset, delete: action == .delete)
-                reset(); committing = false; return
+                finishHorizontal(action); return
             }
-            withAnimation(.easeOut(duration: 0.19), completionCriteria: .logicallyComplete) {
-                offset = CGSize(width: sign * 650, height: 0)
-            } completion: {
-                model.decide(asset, delete: action == .delete)
-                offset = .zero; effect = nil; committing = false
+            // Animate only the outgoing card. The next card is already mounted
+            // behind it. Do not reset the outgoing transform after promotion.
+            withAnimation(.easeOut(duration: 0.16)) {
+                offset = CGSize(width: sign * 650, height: offset.height * 0.25)
+            }
+            exitTask = Task { @MainActor in
+                do { try await Task.sleep(for: .milliseconds(160)) } catch { return }
+                guard !Task.isCancelled else { return }
+                finishHorizontal(action)
             }
         } else {
             Task {
@@ -185,6 +206,18 @@ struct SwipeDeck: View {
                 withAnimation(reduceMotion ? nil : .spring(response: 0.25, dampingFraction: 0.6)) { offset = .zero; burst = action == .favorite }
                 try? await Task.sleep(for: .milliseconds(reduceMotion ? 100 : 350))
                 reset(); committing = false
+            }
+        }
+    }
+    private func finishHorizontal(_ action: Action) {
+        var transaction = Transaction(animation: nil)
+        transaction.disablesAnimations = true
+        withTransaction(transaction) {
+            model.decide(asset, delete: action == .delete)
+            // Only reset if the model rejected the action. On success the old
+            // deck is removed at its offscreen position, not snapped back.
+            if model.remaining.first?.localIdentifier == asset.localIdentifier {
+                offset = .zero; effect = nil; committing = false
             }
         }
     }
@@ -197,6 +230,21 @@ struct SwipeDeck: View {
                 Text(label).font(.caption2).foregroundStyle(.secondary).lineLimit(1).minimumScaleFactor(0.65)
             }.frame(minWidth: 44, maxWidth: .infinity)
         }.buttonStyle(.plain).accessibilityLabel(Text(label))
+    }
+}
+private struct NextSwipeCard: View {
+    let asset: PHAsset
+    var body: some View {
+        ZStack(alignment: .bottomLeading) {
+            AssetPreview(asset: asset, cardMode: true, passive: true)
+            LinearGradient(colors: [.clear, .black.opacity(0.8)], startPoint: .center, endPoint: .bottom)
+            VStack(alignment: .leading, spacing: 4) {
+                Image(systemName: asset.mediaType == .video ? "video.fill" : "photo.fill")
+                if let date = asset.creationDate { Text(date, format: .dateTime.day().month().year()).font(.headline) }
+                Text("≈ \(MediaSizing.format(MediaSizing.estimate(asset)))").font(.caption)
+            }.padding(16).foregroundStyle(.white)
+        }.clipShape(RoundedRectangle(cornerRadius: 26))
+            .overlay { RoundedRectangle(cornerRadius: 26).strokeBorder(.white.opacity(0.12)) }
     }
 }
 struct ZoomPreview: View {
