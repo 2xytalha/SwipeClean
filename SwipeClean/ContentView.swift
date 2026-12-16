@@ -11,8 +11,6 @@ struct ContentView: View {
     @State private var showSettings = false
     @State private var replayGuide = false
     @AppStorage("SwipeClean.language") private var language = "system"
-    @AppStorage("SwipeClean.icon") private var iconTheme = "Pearl"
-    @State private var iconError: String?
     @State private var reset = false
     
 
@@ -28,17 +26,20 @@ struct ContentView: View {
     @AppStorage("SwipeClean.sensitivity") private var sensitivity = 90.0
 
     var body: some View {
-        Group {
-            if model.authorized {
-                TabView(selection: $tab) {
-                    NavigationStack { home.navigationTitle("SwipeClean") }
-                        .tabItem { Label("Home", systemImage: "house") }.tag(0)
-                    NavigationStack {
+        TabView(selection: $tab) {
+            NavigationStack { landing.navigationTitle("Dustlet") }
+                .tabItem { Label("Home", systemImage: "house") }.tag(0)
+            NavigationStack {
+                Group { if model.authorized { home } else { photoPermission } }
+                    .navigationTitle("Smart cleaning")
+            }.tabItem { Label("Smart cleaning", systemImage: "sparkles") }.tag(4)
+            NavigationStack {
+                if model.authorized {
                         VStack(spacing: 10) {
                             dashboard
                             if let asset = model.remaining.first {
                                 SwipeDeck(asset: asset, model: model).id(asset.localIdentifier)
-                            } else if model.scanProgress != nil && [.similar,.duplicates,.blurry].contains(model.filter) {
+                            } else if model.scanProgress != nil && [.similar,.duplicates,.blurry,.dark,.overexposed].contains(model.filter) {
                                 Spacer()
                                 ProgressView(value: model.scanProgress ?? 0)
                                 Text("Scanning local photos…").foregroundStyle(.secondary)
@@ -52,27 +53,13 @@ struct ContentView: View {
                             reviewButton
                         }.padding(.horizontal, 16).padding(.vertical, 8)
                             .toolbar(.hidden, for: .navigationBar)
-                    }.tabItem { Label("Swipe", systemImage: "rectangle.stack") }.tag(1)
-                    NavigationStack { statsList.navigationTitle("Statistics") }
-                        .tabItem { Label("Statistics", systemImage: "chart.bar.xaxis") }.tag(2)
-                    NavigationStack { settingsForm }.tabItem { Label("Settings", systemImage: "gearshape") }.tag(3)
-                }
-            } else {
-                NavigationStack {
-                    VStack(spacing: 18) {
-                        Spacer()
-                        Image(systemName: "photo.on.rectangle.angled").font(.system(size: 64)).foregroundStyle(Color.accentColor)
-                        Text("Make space for what matters.").font(.largeTitle.bold()).multilineTextAlignment(.center)
-                        Text("Swipe left to mark, right to keep. Nothing is deleted until you confirm.").multilineTextAlignment(.center).foregroundStyle(.secondary)
-                        Button {
-                            if model.authorization == .notDetermined { Task { await model.requestAccess() } }
-                            else if let url = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(url) }
-                        } label: { Text(model.authorization == .notDetermined ? "Allow photo access" : "Open Settings").frame(maxWidth: .infinity).padding(8) }
-                        .buttonStyle(.borderedProminent)
-                        Spacer()
-                    }.padding(24).navigationTitle("SwipeClean").toolbar { settingsToolbar }
-                }
-            }
+
+                } else { photoPermission.navigationTitle("Swipe") }
+            }.tabItem { Label("Swipe", systemImage: "rectangle.stack") }.tag(1)
+            NavigationStack { statsList.navigationTitle("Statistics") }
+                .tabItem { Label("Statistics", systemImage: "chart.bar.xaxis") }.tag(2)
+            NavigationStack { settingsForm }
+                .tabItem { Label("Settings", systemImage: "gearshape") }.tag(3)
         }
         .sheet(isPresented: $showReview) { ReviewView(model: model) }
         .sheet(isPresented: $showSettings) { NavigationStack { settingsForm.toolbar { Button("Done") { showSettings = false } } } }
@@ -92,8 +79,9 @@ struct ContentView: View {
         .onChange(of: model.upcoming.map(\.localIdentifier), initial: true) { _, _ in CardImageCache.shared.preheat(model.upcoming) }
         .onAppear { model.protectFavorites = protectFavorites; if !onboarded { guide = true } }
         .onChange(of: protectFavorites) { _, value in model.protectFavorites = value }
-        .onChange(of: tab) { _, value in if value == 1 && !swipeGuided { swipeGuide = true } }
-        .onChange(of: model.filter) { _, value in if [.similar,.duplicates,.blurry].contains(value) && !model.scanFinished { model.startScan() } }
+        .onChange(of: tab) { _, value in if value == 1 && model.authorized && !swipeGuided { swipeGuide = true } }
+        .onChange(of: model.authorized) { _, value in if value && tab == 1 && !swipeGuided { swipeGuide = true } }
+        .onChange(of: model.filter) { _, value in if [.similar,.duplicates,.blurry,.dark,.overexposed].contains(value) && !model.scanFinished { model.startScan() } }
         .onChange(of: scenePhase) { _, phase in
             if phase == .active { model.reload() }
             if phase == .background { model.flushProgress() }
@@ -114,8 +102,49 @@ struct ContentView: View {
 
     private func open(_ filter: MediaFilter, month: String? = nil, album: String? = nil) {
         model.select(filter, month: month, album: album)
-        if [.similar, .duplicates, .blurry].contains(filter) && !model.scanFinished { model.startScan() }
+        if [.similar, .duplicates, .blurry, .dark, .overexposed].contains(filter) && !model.scanFinished { model.startScan() }
         tab = 1
+    }
+
+    private var landing: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 20) {
+                HStack(spacing: 10) {
+                    Image("DustletMark").resizable().scaledToFit().frame(width: 52, height: 52)
+                        .clipShape(RoundedRectangle(cornerRadius: 13))
+                    VStack(alignment: .leading) {
+                        Text(verbatim: "dustlet.").font(.largeTitle.bold())
+                        Text(verbatim: "A little less. A lot more.").font(.subheadline).foregroundStyle(.secondary)
+                    }
+                }
+                VStack(alignment: .leading, spacing: 10) {
+                    Text("Estimated lifetime cleanup").font(.subheadline)
+                    Text(MediaSizing.format(model.estimatedDeletedBytes)).font(.largeTitle.bold()).contentTransition(.numericText())
+                    Text("Storage is reclaimed after Recently Deleted is emptied.").font(.caption)
+                }.foregroundStyle(.white).padding(20).frame(maxWidth: .infinity, alignment: .leading)
+                    .background(DustletBrand.indigo, in: RoundedRectangle(cornerRadius: 26))
+                LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 12) {
+                    tile("Smart cleaning", icon: "sparkles", detail: Text("Photos")) { tab = 4 }
+                    tile("Swipe", icon: "rectangle.stack", detail: Text("All media")) { tab = 1 }
+                    tile("Statistics", icon: "chart.bar.xaxis", detail: Text("Cleanup history")) { tab = 2 }
+                    tile("Settings", icon: "gearshape", detail: Text("Appearance")) { tab = 3 }
+                }
+            }.padding(20)
+        }.background(Color(uiColor: .systemGroupedBackground))
+    }
+
+    private var photoPermission: some View {
+        VStack(spacing: 18) {
+            Image(systemName: "photo.on.rectangle.angled").font(.system(size: 60)).foregroundStyle(DustletBrand.indigo)
+            Text("Make space for what matters.").font(.title.bold()).multilineTextAlignment(.center)
+            Text("Swipe left to mark, right to keep. Nothing is deleted until you confirm.").multilineTextAlignment(.center).foregroundStyle(.secondary)
+            Button {
+                if model.authorization == .notDetermined { Task { await model.requestAccess() } }
+                else if let url = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(url) }
+            } label: {
+                Text(model.authorization == .notDetermined ? "Allow photo access" : "Open Settings").frame(maxWidth: .infinity).padding(8)
+            }.buttonStyle(.borderedProminent)
+        }.padding(24).frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 
     private var home: some View {
@@ -145,6 +174,8 @@ struct ContentView: View {
                     category(.similar, "photo.stack")
                     category(.duplicates, "square.on.square")
                     category(.blurry, "camera.filters")
+                    category(.dark, "moon")
+                    category(.overexposed, "sun.max")
                     category(.large, "externaldrive")
                     category(.screenshots, "iphone")
                     category(.recordings, "record.circle")
@@ -159,7 +190,7 @@ struct ContentView: View {
         }
     }
     private func category(_ filter: MediaFilter, _ icon: String) -> some View {
-        let smart = [MediaFilter.similar, .duplicates, .blurry].contains(filter)
+        let smart = [MediaFilter.similar, .duplicates, .blurry, .dark, .overexposed].contains(filter)
         return tile(filter.title, icon: icon, detail: smart && !model.scanFinished ? Text("Tap to scan") : Text("\(model.count(filter)) items")) { open(filter) }
     }
     private func tile(_ title: LocalizedStringKey, icon: String, detail: Text, action: @escaping () -> Void) -> some View {
@@ -266,35 +297,6 @@ struct ContentView: View {
                         ForEach(AppLanguage.options, id: \.code) { item in Text(verbatim: item.name).tag(item.code) }
                     }
                 }
-                Section("App icon") {
-                    LazyVGrid(columns: Array(repeating: GridItem(.flexible(minimum: 0), spacing: 9), count: 4), spacing: 15) {
-                        ForEach(IconTheme.allCases) { theme in
-                            Button { changeIcon(theme) } label: {
-                                VStack(spacing: 6) {
-                                    Image("Preview" + theme.rawValue)
-                                        .resizable().scaledToFit()
-                                        .frame(maxWidth: .infinity)
-                                        .aspectRatio(1, contentMode: .fit)
-                                        .clipShape(RoundedRectangle(cornerRadius: 15, style: .continuous))
-                                        .overlay {
-                                            RoundedRectangle(cornerRadius: 15, style: .continuous)
-                                                .strokeBorder(iconTheme == theme.rawValue ? theme.accent : Color.primary.opacity(0.08), lineWidth: iconTheme == theme.rawValue ? 3 : 1)
-                                        }
-                                        .overlay(alignment: .topTrailing) {
-                                            if iconTheme == theme.rawValue {
-                                                Image(systemName: "checkmark.circle.fill").font(.system(size: 17, weight: .semibold))
-                                                    .foregroundStyle(.white, theme.accent)
-                                                    .padding(4)
-                                            }
-                                        }
-                                    Text(theme.title).font(.caption2.weight(.medium)).foregroundStyle(.primary)
-                                        .lineLimit(1).minimumScaleFactor(0.65)
-                                }.frame(maxWidth: .infinity)
-                            }.buttonStyle(.plain)
-                                .accessibilityAddTraits(iconTheme == theme.rawValue ? .isSelected : [])
-                        }
-                    }.padding(.vertical, 8)
-                }
                 Section("Swipe controls") {
                     Toggle("Autoplay videos", isOn: $autoplay)
                     Toggle("Reverse horizontal gestures", isOn: $reverse)
@@ -314,7 +316,7 @@ struct ContentView: View {
                     Link(destination: URL(string: "https://talhaates.qd.je")!) {
                         Label("Website", systemImage: "globe")
                     }
-                    LabeledContent("Version", value: Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "0.4.1")
+                    LabeledContent("Version", value: Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "0.1.0")
                 }
                 Section("Privacy") {
                     Text("No account, ads or analytics. Your media stays in your photo library. iCloud previews may download through Apple Photos.")
@@ -325,15 +327,8 @@ struct ContentView: View {
             .confirmationDialog("Reset all review decisions?", isPresented: $reset, titleVisibility: .visible) {
                 Button("Reset", role: .destructive) { model.clearProgress() }
             } message: { Text("This will not delete any photos or videos.") }
-            .alert("Operation failed", isPresented: Binding(get: { iconError != nil }, set: { if !$0 { iconError = nil } })) { Button("OK") { iconError = nil } } message: { Text(iconError ?? "") }
     }
-    private func changeIcon(_ theme: IconTheme) {
-        guard iconTheme != theme.rawValue else { return }
-        guard UIApplication.shared.supportsAlternateIcons else { iconError = AppLanguage.localized("Icon switching unavailable"); return }
-        UIApplication.shared.setAlternateIconName(theme == .Pearl ? nil : "AppIcon" + theme.rawValue) { error in
-            DispatchQueue.main.async { if let error { iconError = error.localizedDescription } else { iconTheme = theme.rawValue } }
-        }
-    }
+
 }
 
 extension View {

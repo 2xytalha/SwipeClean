@@ -113,7 +113,7 @@
 "Use undo to reverse the last review decision. Hold the photo for a full-screen preview. The compression button creates a smaller copy." = "Use undo to reverse the last review decision. Hold the photo for a full-screen preview. The compression button creates a smaller copy.";
 "Review before deleting" = "Review before deleting";
 "The review button opens your deletion list. Restore items or continue to the iOS confirmation." = "The review button opens your deletion list. Restore items or continue to the iOS confirmation.";
-"Welcome to SwipeClean" = "Welcome to SwipeClean";
+"Welcome to Dustlet" = "Welcome to Dustlet";
 "Choose a category on Home to open its own swipe queue. Similarity and blur suggestions are not automatic deletions." = "Choose a category on Home to open its own swipe queue. Similarity and blur suggestions are not automatic deletions.";
 "Your statistics" = "Your statistics";
 "The Statistics tab shows review progress, deleted items and cleanup history." = "The Statistics tab shows review progress, deleted items and cleanup history.";
@@ -166,3 +166,6 @@
 "Ruby" = "Ruby";
 "Estimated lifetime cleanup" = "Estimated lifetime cleanup";
 "Storage is reclaimed after Recently Deleted is emptied." = "Storage is reclaimed after Recently Deleted is emptied.";
+
+"Dark photos" = "Dark photos";
+"Overexposed photos" = "Overexposed photos";

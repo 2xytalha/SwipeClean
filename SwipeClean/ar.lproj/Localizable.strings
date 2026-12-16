@@ -107,7 +107,7 @@
 "Undo and preview" = "التراجع والمعاينة";
 "Review before deleting" = "المراجعة قبل الحذف";
 "The review button opens your deletion list. Restore items or continue to the iOS confirmation." = "يفتح زر المراجعة قائمة الحذف. استعد العناصر أو تابع إلى تأكيد iOS.";
-"Welcome to SwipeClean" = "مرحبًا بك في SwipeClean";
+"Welcome to Dustlet" = "مرحبًا بك في Dustlet";
 "Choose a category on Home to open its own swipe queue. Similarity and blur suggestions are not automatic deletions." = "اختر فئة من الرئيسية لفتح قائمة السحب الخاصة بها. اقتراحات التشابه والضبابية ليست حذفًا تلقائيًا.";
 "Your statistics" = "إحصاءاتك";
 "The Statistics tab shows review progress, deleted items and cleanup history." = "يعرض تبويب الإحصاءات تقدم المراجعة والعناصر المحذوفة وسجل التنظيف.";
@@ -154,3 +154,5 @@
 "Ruby" = "ياقوتي";
 "Estimated lifetime cleanup" = "إجمالي التنظيف التقديري";
 "Storage is reclaimed after Recently Deleted is emptied." = "تتحرر المساحة بعد إفراغ المحذوفة مؤخرًا.";
+"Dark photos" = "صور داكنة";
+"Overexposed photos" = "صور مفرطة التعريض";

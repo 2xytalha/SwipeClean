@@ -32,6 +32,8 @@ struct SmartResults {
     var similar = Set<String>()
     var duplicates = Set<String>()
     var blurry = Set<String>()
+    var dark = Set<String>()
+    var overexposed = Set<String>()
     var scanned = 0
     var unavailable = 0
 }
@@ -49,7 +51,7 @@ enum SmartScanner {
         var buckets: [Int: [(String, UInt64)]] = [:]
         for (index, asset) in assets.enumerated() {
             let id = asset.localIdentifier
-            let sample: (UInt64, String, Double)? = autoreleasepool {
+            let sample: (UInt64, String, Double, Double, Double)? = autoreleasepool {
                 var image: UIImage?
                 manager.requestImage(for: asset, targetSize: CGSize(width: 96, height: 96), contentMode: .aspectFit, options: options) { value, _ in image = value }
                 guard let cg = image?.cgImage else { return nil }
@@ -73,10 +75,16 @@ enum SmartScanner {
                     sum += lap; sq += lap*lap; n += 1
                 }}
                 let fingerprint = SHA256.hash(data: Data(bytes)).map { String(format: "%02x", $0) }.joined()
-                return (hash, "\(asset.pixelWidth)x\(asset.pixelHeight):"+fingerprint, sq/n - pow(sum/n,2))
+                let darkFraction = Double(bytes.filter { $0 < 32 }.count) / Double(bytes.count)
+                let brightFraction = Double(bytes.filter { $0 > 242 }.count) / Double(bytes.count)
+                return (hash, "\(asset.pixelWidth)x\(asset.pixelHeight):"+fingerprint, sq/n - pow(sum/n,2), darkFraction, brightFraction)
             }
-            if let (hash, key, sharpness) = sample {
+            if let (hash, key, sharpness, darkFraction, brightFraction) = sample {
                 results.scanned += 1
+                if !asset.mediaSubtypes.contains(.photoScreenshot) {
+                    if darkFraction > 0.82 { results.dark.insert(id) }
+                    if brightFraction > 0.82 { results.overexposed.insert(id) }
+                }
                 if sharpness < 45 && !asset.mediaSubtypes.contains(.photoScreenshot) { results.blurry.insert(id) }
                 if let previous = exact[key] { results.duplicates.insert(previous); results.duplicates.insert(id) } else { exact[key] = id }
                 for band in 0..<4 {

@@ -105,7 +105,7 @@
 "Undo and preview" = "Отмена и просмотр";
 "Review before deleting" = "Проверить перед удалением";
 "The review button opens your deletion list. Restore items or continue to the iOS confirmation." = "Кнопка проверки открывает список удаления. Восстановите элементы или перейдите к подтверждению iOS.";
-"Welcome to SwipeClean" = "Добро пожаловать в SwipeClean";
+"Welcome to Dustlet" = "Добро пожаловать в Dustlet";
 "Choose a category on Home to open its own swipe queue. Similarity and blur suggestions are not automatic deletions." = "Выберите категорию на главной, чтобы открыть очередь. Рекомендации по сходству и размытию ничего не удаляют автоматически.";
 "Your statistics" = "Ваша статистика";
 "The Statistics tab shows review progress, deleted items and cleanup history." = "Вкладка статистики показывает прогресс, удалённые элементы и историю.";
@@ -151,3 +151,5 @@
 "Undo the last decision. Double-tap the photo or use Full screen to zoom. Swipe down at normal zoom to close." = "Отмените последнее решение. Дважды нажмите фото или используйте полный экран. Смахните вниз при обычном масштабе для закрытия.";
 "Estimated lifetime cleanup" = "Примерный итог очистки";
 "Storage is reclaimed after Recently Deleted is emptied." = "Место освобождается после очистки «Недавно удалённых».";
+"Dark photos" = "Тёмные фото";
+"Overexposed photos" = "Переэкспонированные фото";
