@@ -575,3 +575,6 @@
 "%lld selected files" = "%lld seçili dosya";
 "Individual file mode is read-only. It checks selected files without deleting originals. A provider may download a file when it is opened." = "Tekil dosya modu salt okunurdur. Seçili dosyaları orijinallerini silmeden inceler. Dosya sağlayıcısı açılan dosyayı indirebilir.";
 "All files" = "Tüm dosyalar";
+
+"Automatically load iCloud previews" = "iCloud önizlemelerini otomatik yükle";
+"On by default: visible photos and videos can load from iCloud. Turn off for a local-only review; you can still load individual items manually. Gallery scans and automatic prefetch never download originals from iCloud." = "Varsayılan olarak açık: ekranda görüntülenen fotoğraflar ve videolar iCloud’dan yüklenebilir. Yalnızca cihazdaki medyayı incelemek için kapatabilirsin; istediğin öğeyi yine elle yükleyebilirsin. Galeri taraması ve otomatik ön yükleme iCloud’dan orijinal dosyaları indirmez.";

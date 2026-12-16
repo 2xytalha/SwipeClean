@@ -13,6 +13,7 @@ struct ContentView: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.dynamicTypeSize) private var dynamicType
     @State private var swipeMode = false
+    @AppStorage("Dustlet.autoLoadCloudPreviews") private var autoLoadCloudPreviews = true
     @State private var showFilters = false
     @State private var filterSelection: MediaFilter?
     @State private var showScanChoice = false
@@ -576,6 +577,13 @@ struct ContentView: View {
                     Slider(value: $sensitivity, in: 60...140, step: 10)
                     Button("Usage guide") { if showSettings { showSettings = false; DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { replayGuide = true } } else { replayGuide = true } }
                 }
+                Section {
+                    Toggle("Automatically load iCloud previews", isOn: $autoLoadCloudPreviews)
+                } header: {
+                    Text("iCloud")
+                } footer: {
+                    Text("On by default: visible photos and videos can load from iCloud. Turn off for a local-only review; you can still load individual items manually. Gallery scans and automatic prefetch never download originals from iCloud.")
+                }
                 Section("Privacy controls") {
                     Button { personal = true } label: { Label("Personal intelligence", systemImage: "brain") }
                     Button { if let url = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(url) } } label: { Label("Manage permissions", systemImage: "hand.raised") }
@@ -592,7 +600,7 @@ struct ContentView: View {
                     Link(destination: URL(string: "https://talhaates.qd.je")!) {
                         Label("Website", systemImage: "globe")
                     }
-                    LabeledContent("Version", value: Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "0.5.6")
+                    LabeledContent("Version", value: Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "0.5.8")
                 }
                 Section("Privacy") {
                     Text("No account, ads or analytics. Processing stays on your device. Apple Photos may download iCloud previews; exported copies and backups are shared only when you choose.")

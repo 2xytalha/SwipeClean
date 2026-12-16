@@ -16,6 +16,7 @@ final class CardImageCache {
         return options
     }
 
+    // Keep speculative prefetch local even when visible iCloud previews are enabled.
     func preheat(_ assets: [PHAsset]) {
         let next = Set(assets.map(\.localIdentifier))
         let old = Set(cached.map(\.localIdentifier))

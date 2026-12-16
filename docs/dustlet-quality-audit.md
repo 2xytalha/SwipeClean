@@ -75,3 +75,5 @@
 - [x] Present native document picker directly from UIKit, retain selected security scope inside delegate, add open-in-place Info.plist setting. Add read-only individual file selection fallback (up to 500 items); no deletion/audio editing in fallback mode.
 - [ ] Benchmark 20,000-item library on device; measure time, memory, unavailable local previews, candidate recall. No speed multiplier claimed.
 - [ ] Confirm folder selection callback and access on user's signed IPA, On My iPhone/iCloud Drive/provider folders. If still blocked collect provider, signer, exact UI and error. Do not bypass sandbox.
+
+- User correction before build 14: visible iCloud preview/autoplay network access is default-on, configurable in Settings. Keep background scan and speculative prefetch local-only. Verify ON/OFF/manual loading on cloud-only library.

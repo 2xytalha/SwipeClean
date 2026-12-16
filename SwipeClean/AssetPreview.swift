@@ -17,6 +17,7 @@ struct AssetPreview: View {
     @State private var videoFailed = false
     @State private var generation = UUID()
     @Environment(\.scenePhase) private var scenePhase
+    @AppStorage("Dustlet.autoLoadCloudPreviews") private var autoLoadCloudPreviews = true
 
     var body: some View {
         GeometryReader { geometry in
@@ -35,7 +36,7 @@ struct AssetPreview: View {
                         Image(systemName: "icloud.slash")
                         Text("Preview unavailable").font(.caption)
                         if !thumbnail {
-                            Button("Load from iCloud") { load(size: geometry.size, allowNetwork: true) }
+                            Button(autoLoadCloudPreviews ? LocalizedStringKey("Retry") : LocalizedStringKey("Load from iCloud")) { load(size: geometry.size, allowNetwork: true) }
                         }
                     }.foregroundStyle(.white)
                 } else {
@@ -60,7 +61,8 @@ struct AssetPreview: View {
                 }
             }
             .clipped()
-            .onAppear { load(size: geometry.size) }
+            .onAppear { load(size: geometry.size, allowNetwork: autoLoadCloudPreviews) }
+            .onChange(of: autoLoadCloudPreviews) { _, value in load(size: geometry.size, allowNetwork: value) }
             .onDisappear { cancel() }
             .onChange(of: scenePhase) { _, phase in if phase != .active { player?.pause() } }
         }
@@ -82,7 +84,7 @@ struct AssetPreview: View {
                 if let result {
                     image = result
                     if (info?[PHImageResultIsDegradedKey] as? Bool) != true { onReady(true) }
-                    if autoplay && asset.mediaType == .video && !playing && videoRequest == nil && !videoFailed { play(allowNetwork: false) }
+                    if autoplay && asset.mediaType == .video && !playing && videoRequest == nil && !videoFailed { play(allowNetwork: allowNetwork) }
                 } else if (info?[PHImageResultIsDegradedKey] as? Bool) != true {
                     failed = true
                 }

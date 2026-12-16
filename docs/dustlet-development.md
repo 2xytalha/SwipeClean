@@ -48,3 +48,5 @@ Shared, non-restarting scan across categories, concurrent all-media review, loca
 
 ## v0.5.8
 Centered scan prompt, quick/detailed scan depth, no automatic cloud prefetch/playback, v2 result cache, candidate-only exact verification in quick mode, direct UIKit folder picker and immediate scope lease, read-only selected-file fallback, open-in-place setting. Unsigned build 14, English/Turkish. Real-device performance and folder access not yet verified.
+
+User correction: v0.5.8 build 14 now defaults to automatic iCloud loading for visible previews and configured autoplay; persistent Settings toggle allows local-only review. Scan and speculative prefetch remain local. Earlier cancelled workflow superseded.

@@ -575,3 +575,6 @@
 "%lld selected files" = "%lld selected files";
 "Individual file mode is read-only. It checks selected files without deleting originals. A provider may download a file when it is opened." = "Individual file mode is read-only. It checks selected files without deleting originals. A provider may download a file when it is opened.";
 "All files" = "All files";
+
+"Automatically load iCloud previews" = "Automatically load iCloud previews";
+"On by default: visible photos and videos can load from iCloud. Turn off for a local-only review; you can still load individual items manually. Gallery scans and automatic prefetch never download originals from iCloud." = "On by default: visible photos and videos can load from iCloud. Turn off for a local-only review; you can still load individual items manually. Gallery scans and automatic prefetch never download originals from iCloud.";
