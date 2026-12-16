@@ -350,7 +350,7 @@ private struct StudioComparison: View {
                         if videoError { Text("Unable to prepare original video").font(.caption).foregroundStyle(.secondary) }
                     }
                     if !showVideo, image != nil, originalImage != nil {
-                        LabeledContent("Comparison zoom", value: zoom.formatted(.number.precision(.fractionLength(1))) + "×")
+                        LabeledContent("Comparison zoom", value: Double(zoom).formatted(.number.precision(.fractionLength(1))) + "×")
                         Slider(value: $zoom, in: 1...4, step: 0.1)
                         Text("Zoom uses preview images, not full-resolution pixel analysis.").font(.caption).foregroundStyle(.secondary)
                     }
@@ -475,7 +475,7 @@ private struct StudioRangePreview: View {
                 let item = AVPlayerItem(asset: av)
                 item.forwardPlaybackEndTime = CMTime(seconds: last, preferredTimescale: 600)
                 let value = AVPlayer(playerItem: item)
-                value.seek(to: CMTime(seconds: first, preferredTimescale: 600)); player = value
+                await value.seek(to: CMTime(seconds: first, preferredTimescale: 600)); player = value
             }
         } catch { self.error = true }
     }
