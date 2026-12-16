@@ -68,6 +68,16 @@ enum MediaOrder: String, CaseIterable, Identifiable {
 struct Decision: Codable {
     var id: String
     var delete: Bool
+    var revision: ReviewRevision? = nil
+    var keeperID: String? = nil
+    var knownBytes: Int64? = nil
+}
+
+private final class LibraryChangeObserver: NSObject, PHPhotoLibraryChangeObserver {
+    let callback: () -> Void
+    init(callback: @escaping () -> Void) { self.callback = callback; super.init(); PHPhotoLibrary.shared().register(self) }
+    func photoLibraryDidChange(_ changeInstance: PHChange) { callback() }
+    deinit { PHPhotoLibrary.shared().unregisterChangeObserver(self) }
 }
 
 @MainActor
@@ -87,6 +97,10 @@ final class LibraryModel: ObservableObject {
     @Published private(set) var deletionHistory: [CleanupRecord] = []
     private var albumMembers: Set<String> = []
     private var scanTask: Task<Void, Never>?
+    private var observer: LibraryChangeObserver?
+    @Published private(set) var refreshedReviewCount = 0
+    private var keeperIDs = Set<String>()
+    private var decisionByID: [String: Decision] = [:]
     @Published var authorization = PHPhotoLibrary.authorizationStatus(for: .readWrite)
     @Published private(set) var assets: [PHAsset] = []
     @Published private(set) var decisions: [Decision] = []
@@ -124,6 +138,12 @@ final class LibraryModel: ObservableObject {
         }
         if let data = UserDefaults.standard.data(forKey: "SwipeClean.history"), let saved = try? JSONDecoder().decode([CleanupRecord].self, from: data) { deletionHistory = saved }
         reload()
+        observer = LibraryChangeObserver { [weak self] in
+            Task { @MainActor in
+                guard let self, !self.deleting else { return }
+                self.reload()
+            }
+        }
     }
 
     var authorized: Bool { authorization == .authorized || authorization == .limited }
@@ -155,7 +175,8 @@ final class LibraryModel: ObservableObject {
     var totalReviewed: Int { decisions.filter { assetByID[$0.id] != nil }.count }
     var totalDeleted: Int { deletionHistory.reduce(0) { $0 + $1.count } }
     var estimatedDeletedBytes: Int64 { deletionHistory.reduce(0) { $0 + $1.estimatedBytes } }
-    var estimatedPendingBytes: Int64 { pending.reduce(0) { $0 + MediaSizing.estimate($1) } }
+    var estimatedPendingBytes: Int64 { pending.reduce(0) { $0 + (decisionByID[$1.localIdentifier]?.knownBytes ?? MediaSizing.estimate($1)) } }
+    var hasEstimatedPendingBytes: Bool { pending.contains { decisionByID[$0.localIdentifier]?.knownBytes == nil } }
     func favorite(_ asset: PHAsset) -> Bool { favoriteOverrides[asset.localIdentifier] ?? asset.isFavorite }
     func changeFavorite(_ asset: PHAsset, to value: Bool) async {
         guard !favoriteBusy, authorized, favorite(asset) != value else { return }
@@ -173,7 +194,8 @@ final class LibraryModel: ObservableObject {
         burstID = burst
         albumMembers = []
         if let album, let collection = PHAssetCollection.fetchAssetCollections(withLocalIdentifiers: [album], options: nil).firstObject {
-            PHAsset.fetchAssets(in: collection, options: nil).enumerateObjects { item, _, _ in self.albumMembers.insert(item.localIdentifier) }
+            let albumOptions = PHFetchOptions(); albumOptions.includeAllBurstAssets = true
+            PHAsset.fetchAssets(in: collection, options: albumOptions).enumerateObjects { item, _, _ in self.albumMembers.insert(item.localIdentifier) }
         }
         albumID = album
         self.month = month
@@ -237,7 +259,7 @@ final class LibraryModel: ObservableObject {
             scanResults = scanFinished ? result : SmartResults()
             scanProgress = nil
             scanTask = nil
-            rebuildQueue()
+            rebuildQueue(); rebuildPending()
         }
     }
     private func rebuildQueue() {
@@ -281,9 +303,49 @@ final class LibraryModel: ObservableObject {
         remaining = ArraySlice(filtered.filter { !decisionIDs.contains($0.localIdentifier) })
     }
 
+    private func reviewRevision(_ asset: PHAsset) -> ReviewRevision {
+        ReviewRevision(modified: asset.modificationDate, width: asset.pixelWidth, height: asset.pixelHeight, duration: asset.duration, favorite: favorite(asset))
+    }
+    private func revalidateReview() {
+        let invalid = decisions.filter { decision in
+            guard decision.delete, let asset = assetByID[decision.id] else { return false }
+            return decision.revision != reviewRevision(asset)
+        }
+        guard !invalid.isEmpty else { return }
+        let ids = Set(invalid.map(\.id))
+        for id in ids { intelligence.remove(id) }
+        decisions.removeAll { ids.contains($0.id) }
+        refreshedReviewCount += ids.count
+        reindex(); persist()
+    }
+    func acknowledgeRefreshedReview() { refreshedReviewCount = 0 }
+    func canMark(_ asset: PHAsset) -> Bool {
+        guard authorized, !deleting, asset.canPerform(.delete), !keeperIDs.contains(asset.localIdentifier), !(protectFavorites && favorite(asset)) else { return false }
+        if let members = protectedGroup(asset), ReviewSafety.keeper(for: [asset.localIdentifier], members: members, alreadyMarked: Set(decisions.filter(\.delete).map(\.id))) == nil { return false }
+        return true
+    }
+    private func protectedGroup(_ asset: PHAsset) -> [String]? {
+        if let id = scanResults.verifiedGroups[asset.localIdentifier] {
+            let members = scanResults.verifiedGroups.filter { $0.value == id }.map(\.key).sorted()
+            if members.count > 1 { return members }
+        }
+        if let burst = asset.burstIdentifier {
+            let members = assets.filter { $0.burstIdentifier == burst }.map(\.localIdentifier)
+            if members.count > 1 { return members }
+        }
+        if let id = scanResults.groupByID[asset.localIdentifier] {
+            let members = scanResults.groupByID.filter { $0.value == id }.map(\.key).sorted()
+            if members.count > 1 { return members }
+        }
+        return nil
+    }
+    private func markDecision(_ asset: PHAsset, keeper: String?) -> Decision {
+        Decision(id: asset.localIdentifier, delete: true, revision: reviewRevision(asset), keeperID: keeper, knownBytes: scanResults.verifiedBytes[asset.localIdentifier])
+    }
     private func rebuildPending() {
         pending = decisions.compactMap { decision in
             guard decision.delete, let asset = assetByID[decision.id],
+                  decision.revision == reviewRevision(asset), asset.canPerform(.delete),
                   !protectFavorites || !favorite(asset) else { return nil }
             return asset
         }
@@ -344,10 +406,14 @@ final class LibraryModel: ObservableObject {
             ($0.localIdentifier, randomRanks[$0.localIdentifier] ?? UInt64.random(in: UInt64.min...UInt64.max))
         })
         if let month, !months.contains(month) { self.month = nil }
-        if let albumID, let collection = PHAssetCollection.fetchAssetCollections(withLocalIdentifiers: [albumID], options: nil).firstObject {
+        if let albumID {
             albumMembers = []
-            PHAsset.fetchAssets(in: collection, options: nil).enumerateObjects { item, _, _ in self.albumMembers.insert(item.localIdentifier) }
+            if let collection = PHAssetCollection.fetchAssetCollections(withLocalIdentifiers: [albumID], options: nil).firstObject {
+                let albumOptions = PHFetchOptions(); albumOptions.includeAllBurstAssets = true
+                PHAsset.fetchAssets(in: collection, options: albumOptions).enumerateObjects { item, _, _ in self.albumMembers.insert(item.localIdentifier) }
+            } else { self.albumID = nil }
         }
+        revalidateReview()
         rebuildQueue()
         rebuildPending()
     }
@@ -376,22 +442,26 @@ final class LibraryModel: ObservableObject {
         reload()
         guard authorized, category == .bursts || scanFinished,
               let group = groupCandidates(category).first(where: { $0.id == groupID }) else { return false }
-        let pendingIDs = Set(pending.map(\.localIdentifier))
-        let allowed = Set(group.assets.filter { !favorite($0) && !decisionIDs.contains($0.localIdentifier) }.map(\.localIdentifier))
-        guard ids.isSubset(of: allowed), group.assets.contains(where: { !ids.contains($0.localIdentifier) && !pendingIDs.contains($0.localIdentifier) }) else { return false }
+        let marked = Set(decisions.filter(\.delete).map(\.id))
+        let allowed = Set(group.assets.filter { !favorite($0) && !decisionIDs.contains($0.localIdentifier) && canMark($0) }.map(\.localIdentifier))
+        guard ids.isSubset(of: allowed), let keeper = ReviewSafety.keeper(for: ids, members: group.assets.map(\.localIdentifier), alreadyMarked: marked) else { return false }
         for asset in group.assets where ids.contains(asset.localIdentifier) {
-            decisions.append(Decision(id: asset.localIdentifier, delete: true))
+            decisions.append(markDecision(asset, keeper: keeper))
             intelligence.record(asset, delete: true)
         }
         reindex(); rebuildQueue(); rebuildPending(); persist()
         return true
     }
     func decide(_ asset: PHAsset, delete: Bool) {
-        guard !deleting, remaining.first?.localIdentifier == asset.localIdentifier,
-              !(delete && protectFavorites && favorite(asset)) else { return }
-        decisions.append(Decision(id: asset.localIdentifier, delete: delete))
+        guard authorized, !deleting, remaining.first?.localIdentifier == asset.localIdentifier,
+              !delete || canMark(asset) else { return }
+        let keeper = delete ? protectedGroup(asset).flatMap { ReviewSafety.keeper(for: [asset.localIdentifier], members: $0, alreadyMarked: Set(decisions.filter(\.delete).map(\.id))) } : nil
+        decisions.append(delete ? markDecision(asset, keeper: keeper) : Decision(id: asset.localIdentifier, delete: false))
         intelligence.record(asset, delete: delete)
-        decisionIDs.insert(asset.localIdentifier)
+        if let decision = decisions.last {
+            decisionIDs.insert(decision.id); decisionByID[decision.id] = decision
+            if let keeper = decision.keeperID { keeperIDs.insert(keeper) }
+        }
         remaining = remaining.dropFirst()
         if delete { pending.append(asset) }
         persist()
@@ -424,30 +494,44 @@ final class LibraryModel: ObservableObject {
         persist()
     }
     func deleteReviewed(_ ids: [String]) async {
-        guard !deleting, authorized else { return }
-        // Restrict deletion to the exact set displayed in the review screen.
+        guard !deleting else { return }
+        deletedCount = nil
+        reload()
         let reviewed = Set(ids)
-        let eligible = Set(pending.map(\.localIdentifier)).intersection(reviewed)
-        guard !eligible.isEmpty else { return }
+        let eligible = Set(pending.map(\.localIdentifier))
+        guard authorized, !reviewed.isEmpty, reviewed == eligible else {
+            error = AppLanguage.localized("Deletion list changed. Review it again."); return
+        }
         deleting = true
         defer { deleting = false }
-        let fetched = PHAsset.fetchAssets(withLocalIdentifiers: Array(eligible), options: nil)
+        let options = PHFetchOptions(); options.includeAllBurstAssets = true
+        let fetched = PHAsset.fetchAssets(withLocalIdentifiers: Array(reviewed), options: options)
         var targets: [PHAsset] = []
         fetched.enumerateObjects { asset, _, _ in targets.append(asset) }
-        if protectFavorites { targets.removeAll { $0.isFavorite } }
-        guard !targets.isEmpty else { reload(); return }
+        let keepers = Set(reviewed.compactMap { decisionByID[$0]?.keeperID })
+        var availableKeepers = Set<String>()
+        if !keepers.isEmpty {
+            let keeperFetch = PHAsset.fetchAssets(withLocalIdentifiers: Array(keepers), options: options)
+            keeperFetch.enumerateObjects { asset, _, _ in availableKeepers.insert(asset.localIdentifier) }
+        }
+        guard Set(targets.map(\.localIdentifier)) == reviewed,
+              ReviewSafety.validDeletion(selected: reviewed, requiredKeepers: keepers, availableKeepers: availableKeepers),
+              targets.allSatisfy({ asset in
+                  asset.canPerform(.delete) && (!protectFavorites || !asset.isFavorite) &&
+                  decisionByID[asset.localIdentifier]?.revision == reviewRevision(asset)
+              }) else {
+            reload(); error = AppLanguage.localized("Deletion list changed. Review it again."); return
+        }
+        let totalBytes = targets.reduce(Int64(0)) { $0 + (decisionByID[$1.localIdentifier]?.knownBytes ?? MediaSizing.estimate($1)) }
         do {
             try await PHPhotoLibrary.shared().performChanges {
                 PHAssetChangeRequest.deleteAssets(targets as NSArray)
             }
-            let removed = Set(targets.map(\.localIdentifier))
-            deletionHistory.append(CleanupRecord(date: Date(), count: removed.count, estimatedBytes: targets.reduce(0) { $0 + MediaSizing.estimate($1) }))
+            deletionHistory.append(CleanupRecord(date: Date(), count: reviewed.count, estimatedBytes: totalBytes))
             if let data = try? JSONEncoder().encode(deletionHistory) { UserDefaults.standard.set(data, forKey: "SwipeClean.history") }
-            decisions.removeAll { removed.contains($0.id) }
-            reindex()
-            persist()
-            reload()
-            deletedCount = removed.count
+            decisions.removeAll { reviewed.contains($0.id) }
+            reindex(); persist(); reload()
+            deletedCount = reviewed.count
         } catch {
             self.error = error.localizedDescription
             reload()
@@ -455,6 +539,8 @@ final class LibraryModel: ObservableObject {
     }
     private func reindex() {
         decisionIDs = Set(decisions.map(\.id))
+        keeperIDs = Set(decisions.filter(\.delete).compactMap(\.keeperID))
+        decisionByID = Dictionary(decisions.map { ($0.id, $0) }, uniquingKeysWith: { _, last in last })
     }
     func flushProgress() { saveQueue.sync {} }
     private func persist() {

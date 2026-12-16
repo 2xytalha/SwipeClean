@@ -144,8 +144,8 @@ struct ContentView: View {
         .onChange(of: model.authorized) { _, value in if value && tab == 1 && !swipeGuided { swipeGuide = true } }
         .onChange(of: model.filter) { _, value in if value.requiresScan && !model.scanFinished { model.startScan() } }
         .onChange(of: scenePhase) { _, phase in
-            if phase == .active { model.reload() }
-            if phase == .background { model.flushProgress() }
+            if phase == .active { model.reload(); CardImageCache.shared.preheat(model.upcoming) }
+            if phase == .background { model.cancelScan(); model.flushProgress(); CardImageCache.shared.preheat([]) }
         }
         .alert("Operation failed", isPresented: Binding(get: { model.error != nil }, set: { if !$0 { model.error = nil } })) {
             Button("OK") { model.error = nil }
@@ -181,7 +181,7 @@ struct ContentView: View {
                         .clipShape(RoundedRectangle(cornerRadius: 13))
                     VStack(alignment: .leading) {
                         Text(verbatim: "dustlet.").font(.largeTitle.bold())
-                        Text(verbatim: "A little less. A lot more.").font(.subheadline).foregroundStyle(.secondary)
+                        Text("A little less. A lot more.").font(.subheadline).foregroundStyle(.secondary)
                     }
                 }
                 VStack(alignment: .leading, spacing: 10) {
@@ -192,7 +192,7 @@ struct ContentView: View {
                     .background(DustletBrand.indigo, in: RoundedRectangle(cornerRadius: 26))
                 LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 12) {
                     tile("Smart cleaning", icon: "sparkles", detail: Text("Photos")) { tab = 4 }
-                    tile("Swipe", icon: "rectangle.stack", detail: Text("All media")) { tab = 1 }
+                    tile("Swipe", icon: "rectangle.stack", detail: Text("All media")) { open(.all) }
                     tile("Media Studio", icon: "wand.and.stars", detail: Text("Convert and compress")) { studio = true }
                     tile("Personal intelligence", icon: "brain", detail: Text("Your cleanup plan")) { personal = true }
                     tile("People", icon: "person.crop.circle", detail: Text("Contacts and groups")) { people = true }
@@ -346,6 +346,13 @@ struct ContentView: View {
                 Label("Recommended shot — review before deleting", systemImage: "star.fill")
                     .font(.caption).foregroundStyle(DustletBrand.indigo)
             }
+            if model.refreshedReviewCount > 0 {
+                HStack {
+                    Text("Changed media returned to review").font(.caption).foregroundStyle(.secondary)
+                    Spacer()
+                    Button("OK") { model.acknowledgeRefreshedReview() }.font(.caption)
+                }
+            }
             if model.authorization == .limited {
                 Text("Limited access — manage photo permissions in Settings.").font(.caption2).foregroundStyle(.secondary)
             }
@@ -372,7 +379,7 @@ struct ContentView: View {
                     LabeledContent("Kept", value: model.keptCount.formatted())
                     LabeledContent("Deleted", value: model.totalDeleted.formatted())
                     LabeledContent("Estimated deleted size", value: MediaSizing.format(model.estimatedDeletedBytes))
-                    LabeledContent("Estimated pending size", value: MediaSizing.format(model.estimatedPendingBytes))
+                    LabeledContent { Text(MediaSizing.format(model.estimatedPendingBytes)) } label: { Text(model.hasEstimatedPendingBytes ? "Estimated pending size" : "Verified pending size") }
                     LabeledContent("Marked for deletion", value: model.pending.count.formatted())
                 }
                 Section("Current filter") {
@@ -425,7 +432,7 @@ struct ContentView: View {
                     Link(destination: URL(string: "https://talhaates.qd.je")!) {
                         Label("Website", systemImage: "globe")
                     }
-                    LabeledContent("Version", value: Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "0.5.1")
+                    LabeledContent("Version", value: Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "0.5.5")
                 }
                 Section("Privacy") {
                     Text("No account, ads or analytics. Your media stays in your photo library. iCloud previews may download through Apple Photos.")

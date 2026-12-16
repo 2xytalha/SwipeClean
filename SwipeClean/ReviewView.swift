@@ -14,6 +14,12 @@ struct ReviewView: View {
             VStack(spacing: 12) {
                 Text("Nothing is deleted until you confirm with iOS. Tap an item to preview or restore it.")
                     .font(.subheadline).foregroundStyle(.secondary).padding(.horizontal)
+                if model.refreshedReviewCount > 0 {
+                    Label("Changed media returned to review", systemImage: "arrow.clockwise").font(.caption).foregroundStyle(.secondary)
+                }
+                if !model.pending.isEmpty {
+                    LabeledContent { Text(MediaSizing.format(model.estimatedPendingBytes)) } label: { Text(model.hasEstimatedPendingBytes ? "Estimated pending size" : "Verified pending size") }.font(.caption).padding(.horizontal)
+                }
                 if model.pending.isEmpty {
                     ContentUnavailableView("No items to delete", systemImage: "trash.slash")
                 } else {
@@ -38,7 +44,7 @@ struct ReviewView: View {
                 Spacer(minLength: 0)
                 VStack(spacing: 12) {
                     if confirm {
-                        Text("Delete selected items?").font(.headline)
+                        Text("Delete \(confirmedIDs.count) items?").font(.headline)
                         Text("Deleted media goes to the Recently Deleted album.")
                             .font(.footnote).foregroundStyle(.secondary).multilineTextAlignment(.center)
                         Button(role: .destructive) {
@@ -48,7 +54,7 @@ struct ReviewView: View {
                         } label: {
                             Text("Continue to iOS confirmation").frame(maxWidth: .infinity).padding(8)
                         }
-                        .buttonStyle(.borderedProminent).tint(.red)
+                        .buttonStyle(.borderedProminent).tint(.red).disabled(model.deleting || Set(confirmedIDs) != Set(model.pending.map(\.localIdentifier)))
                         Button("Cancel") { confirm = false }.buttonStyle(.bordered)
                     } else {
                         Button(role: .destructive) {
@@ -68,6 +74,9 @@ struct ReviewView: View {
                 ToolbarItem(placement: .cancellationAction) { Button("Done") { dismiss() }.disabled(model.deleting) }
             }
             .interactiveDismissDisabled(model.deleting)
+            .onChange(of: model.pending.map(\.localIdentifier)) { _, ids in
+                if confirm && Set(ids) != Set(confirmedIDs) { confirm = false; confirmedIDs = [] }
+            }
             .sheet(isPresented: $showPreview) {
                 if let preview {
                     VStack {

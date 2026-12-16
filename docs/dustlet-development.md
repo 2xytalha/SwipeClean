@@ -28,6 +28,8 @@ Repair C1 checkpoint (v0.5.3 build 9): safe complementary phone/email merge with
 
 Repair C2 checkpoint (v0.5.4 build 10): recurring calendar occurrence review, date-only due semantics, fresh deletion checks, scoped folder lease and coordinated duplicate revalidation, incomplete scan reporting, audio range preview and verified export. Build/device QA pending. No Phase 4.
 
+Cross-cutting checkpoint (v0.5.5 build 11): persistent group keeper constraints, photo revision snapshots, exact deletion list check, PhotoKit change observer, preview memory and lifecycle improvements, VoiceOver swipe actions, 14 pure Swift regression assertions and real-device checklist. Build/device QA pending. No Phase 4.
+
 ## Remaining quality gaps (audit before final)
 - Multiple named rules implemented in phase 3 (up to 50); device QA pending.
 - Repair A adds separate SHA-256 verification for local, single-resource, unedited photos and videos; visual matching remains distinct. Candidate metadata limits coverage; initial repair build 49770648692 succeeded; expanded repair build 49772379089 succeeded (attempt 4); device QA pending.

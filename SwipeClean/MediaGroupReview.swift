@@ -65,7 +65,7 @@ private struct MediaGroupDetail: View {
     private var pending: Set<String> { Set(model.pending.map(\.localIdentifier)) }
     private var live: MediaReviewGroup? { model.groupCandidates(category).first { $0.id == group.id } }
     private var items: [PHAsset] { live?.assets ?? [] }
-    private var eligible: [PHAsset] { items.filter { !model.favorite($0) && !reviewed.contains($0.localIdentifier) } }
+    private var eligible: [PHAsset] { items.filter { !model.favorite($0) && !reviewed.contains($0.localIdentifier) && model.canMark($0) } }
     private var valid: Bool {
         !selected.isEmpty && selected.isSubset(of: Set(eligible.map(\.localIdentifier))) && items.contains { !selected.contains($0.localIdentifier) && !pending.contains($0.localIdentifier) }
     }
@@ -78,7 +78,7 @@ private struct MediaGroupDetail: View {
                     LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 12) {
                         ForEach(items, id: \.localIdentifier) { asset in
                             let id = asset.localIdentifier
-                            let locked = model.favorite(asset) || reviewed.contains(id)
+                            let locked = model.favorite(asset) || reviewed.contains(id) || !model.canMark(asset)
                             VStack(alignment: .leading, spacing: 6) {
                                 Button { preview = asset; showPreview = true } label: {
                                     AssetPreview(asset: asset, thumbnail: true).frame(height: 140).clipShape(RoundedRectangle(cornerRadius: 16))

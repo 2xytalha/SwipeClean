@@ -486,3 +486,11 @@
 "Output size" = "Output size";
 "Play trimmed audio" = "Play trimmed audio";
 "The result is a separate temporary copy. Share or save it before closing this screen." = "The result is a separate temporary copy. Share or save it before closing this screen.";
+
+"Changed media returned to review" = "Changed media returned to review";
+"Verified pending size" = "Verified pending size";
+"Deletion list changed. Review it again." = "Deletion list changed. Review it again.";
+"Protected from marking" = "Protected from marking";
+"Delete %lld items?" = "Delete %lld items?";
+"A little less. A lot more." = "A little less. A lot more.";
+"Play video" = "Play video";

@@ -16,6 +16,7 @@ struct AssetPreview: View {
     @State private var playing = false
     @State private var videoFailed = false
     @State private var generation = UUID()
+    @Environment(\.scenePhase) private var scenePhase
 
     var body: some View {
         GeometryReader { geometry in
@@ -50,6 +51,7 @@ struct AssetPreview: View {
                             Image(systemName: "play.fill").font(.title2)
                                 .padding(18).background(.ultraThinMaterial, in: Circle())
                         }.buttonStyle(.plain).foregroundStyle(.white)
+                        .accessibilityLabel("Play video")
                         .disabled(videoRequest != nil)
                     }
                 }
@@ -60,24 +62,26 @@ struct AssetPreview: View {
             .clipped()
             .onAppear { load(size: geometry.size) }
             .onDisappear { cancel() }
+            .onChange(of: scenePhase) { _, phase in if phase != .active { player?.pause() } }
         }
     }
     private func load(size: CGSize) {
         cancel()
         let token = generation
         failed = false
+        videoFailed = false
         image = nil
         onReady(false)
         let options = CardImageCache.options()
         let scale = thumbnail ? 2.0 : 3.0
-        let target = cardMode ? CardImageCache.target : CGSize(width: max(120, size.width * scale), height: max(120, size.height * scale))
+        let target = cardMode ? CardImageCache.target : CGSize(width: min(2048, max(120, size.width * scale)), height: min(2048, max(120, size.height * scale)))
         imageRequest = (cardMode ? CardImageCache.shared.manager : PHImageManager.default()).requestImage(for: asset, targetSize: target,
                       contentMode: thumbnail ? .aspectFill : .aspectFit, options: options) { result, info in
             DispatchQueue.main.async {
                 guard generation == token, (info?[PHImageCancelledKey] as? Bool) != true else { return }
                 if let result {
                     image = result
-                    onReady(true)
+                    if (info?[PHImageResultIsDegradedKey] as? Bool) != true { onReady(true) }
                     if autoplay && asset.mediaType == .video && !playing && videoRequest == nil && !videoFailed { play() }
                 } else if (info?[PHImageResultIsDegradedKey] as? Bool) != true {
                     failed = true

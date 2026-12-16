@@ -29,7 +29,7 @@ struct SwipeDeck: View {
             switch self { case .keep: "checkmark"; case .delete: "xmark"; case .favorite: "heart.fill"; case .unfavorite: "heart.slash" }
         }
     }
-    private var canDelete: Bool { ready && !(model.protectFavorites && model.favorite(asset)) }
+    private var canDelete: Bool { ready && model.canMark(asset) }
     private var direction: Action? {
         guard max(abs(offset.width),abs(offset.height)) > 14 else { return nil }
         if abs(offset.width) > abs(offset.height) {
@@ -117,14 +117,21 @@ struct SwipeDeck: View {
                 control("arrow.up.left.and.arrow.down.right", "Full screen", .secondary) { preview = true }
                 control("checkmark", "Keep", Color.accentColor, prominent: true) { perform(.keep) }
             }.frame(maxWidth: .infinity).environment(\.layoutDirection, .leftToRight).disabled(committing)
+            if ready && !model.canMark(asset) {
+                Label("Protected from marking", systemImage: "lock.shield").font(.caption).foregroundStyle(.secondary)
+            }
             if asset.mediaSubtypes.contains(.photoLive) || PHAssetResource.assetResources(for: asset).contains(where: { UTType($0.uniformTypeIdentifier)?.conforms(to: .rawImage) == true }) {
                 Button { mediaActions = true } label: { Label("Media actions", systemImage: "ellipsis.circle").font(.subheadline) }.disabled(committing)
             }
         }
+        .accessibilityAction(named: Text("Keep")) { perform(.keep) }
+        .accessibilityAction(named: Text("Mark for deletion")) { if canDelete { perform(.delete) } }
+        .accessibilityAction(named: Text("Add to favorites")) { perform(.favorite) }
+        .accessibilityAction(named: Text("Remove from favorites")) { perform(.unfavorite) }
         .sheet(isPresented: $mediaActions) { MediaActionsView(asset: asset, model: model) }
         .fullScreenCover(isPresented: $preview) { ZoomPreview(asset: asset) }
         .sheet(isPresented: $compress) {
-            CompressionView(asset: asset, canRemoveOriginal: !(model.protectFavorites && model.favorite(asset))) { removeOriginal in
+            CompressionView(asset: asset, canRemoveOriginal: model.canMark(asset)) { removeOriginal in
                 if removeOriginal { model.decide(asset, delete: true) }
                 model.reload()
             }
@@ -149,7 +156,11 @@ struct SwipeDeck: View {
         effect = action
         if action == .keep || action == .delete {
             let sign: CGFloat = (action == .keep) != reverse ? 1 : -1
-            withAnimation(.easeOut(duration: reduceMotion ? 0.05 : 0.19), completionCriteria: .logicallyComplete) {
+            if reduceMotion {
+                model.decide(asset, delete: action == .delete)
+                reset(); committing = false; return
+            }
+            withAnimation(.easeOut(duration: 0.19), completionCriteria: .logicallyComplete) {
                 offset = CGSize(width: sign * 650, height: 0)
             } completion: {
                 model.decide(asset, delete: action == .delete)

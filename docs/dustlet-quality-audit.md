@@ -19,6 +19,7 @@
 - [x] Added sparse long-range anchors and conservative same-aspect edit suggestions; still bounded and heuristic.
 - [ ] Calibrate thresholds against diverse face, exposure and edited-copy samples; measure large-library performance.
 - [x] Group review for similar photos, verified duplicate photos/videos and burst sets; protect favorites and require one unmarked member when marking from a group. Exact resource size shown for verified copies.
+- [x] Persist a designated surviving member for grouped deletion decisions and block marking it from other queues; final deletion revalidates keeper availability and exact reviewed IDs. Stale/legacy marked snapshots return to review. Captured verified resource sizes retained for accounting.
 - [ ] Verify group marking, subsequent general swipe/delete behavior and storage accounting on device.
 - [x] RAW actions available without prior scan, metadata and actual exported size, rendered JPEG/HEIC copy and explicit saving; burst group review.
 - [ ] Verify RAW/ProRAW rendering, Live Photo still output orientation/metadata, and group UX on real device.
@@ -51,7 +52,9 @@
 - [ ] Validate audio formats, range accuracy, cancellation and export on device.
 
 ## Cross-cutting
+- v0.5.4 build 49795277637 succeeded. v0.5.5 build 11 adds photo change observation, revision revalidation, cross-queue keeper constraints, confirmation-list consistency, preview memory cap, background scan cancellation and swipe accessibility actions. New build/device QA pending.
 - [ ] Consistent navigation and brand system, accessibility (Dynamic Type, VoiceOver, Reduce Motion), error states, onboarding and localized permissions.
-- [ ] Real-device regression checklist (Photos full/limited/denied; iCloud local/unavailable; contacts/calendar permissions; Files providers; low storage; interruption/background).
-- [ ] Automated tests for pure logic and build verification. No simulator requirement for release packaging.
+- [x] Added docs/dustlet-device-checklist.md for real-device regression; actual execution pending.
+- [x] Added 14 pure Swift assertions for keeper selection, final deletion safeguards and revision snapshots in IPA workflow. First CI execution pending. No simulator required.
+- [ ] Broaden automated tests to archive crypto, date-only deadlines, formatting, file providers and output validation.
 - [ ] Final Phase 4 only after repair review: Face ID and share-extension tools, full localization, signing/release readiness.

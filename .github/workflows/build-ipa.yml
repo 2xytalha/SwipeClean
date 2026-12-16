@@ -19,6 +19,10 @@ jobs:
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
+      - name: Run review safety regression tests
+        run: |
+          swiftc SwipeClean/ReviewSafety.swift scripts/review-safety-tests.swift -o /tmp/dustlet-review-tests
+          /tmp/dustlet-review-tests
       - name: Prepare Xcode project
         run: |
           xcodebuild -version

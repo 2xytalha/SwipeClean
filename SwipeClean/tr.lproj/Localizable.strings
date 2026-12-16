@@ -486,3 +486,11 @@
 "Output size" = "Çıktı boyutu";
 "Play trimmed audio" = "Kesilmiş sesi oynat";
 "The result is a separate temporary copy. Share or save it before closing this screen." = "Sonuç ayrı bir geçici kopyadır. Bu ekranı kapatmadan önce paylaş veya kaydet.";
+
+"Changed media returned to review" = "Değişen medya yeniden incelemeye alındı";
+"Verified pending size" = "Doğrulanmış bekleyen boyut";
+"Deletion list changed. Review it again." = "Silme listesi değişti. Yeniden incele.";
+"Protected from marking" = "İşaretlemeye karşı korumalı";
+"Delete %lld items?" = "%lld öğe silinsin mi?";
+"A little less. A lot more." = "Biraz daha az. Çok daha fazlası.";
+"Play video" = "Videoyu oynat";
