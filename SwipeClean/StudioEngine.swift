@@ -97,9 +97,10 @@ enum StudioEngine {
         let format: StudioFormat = tool == .photoConvert ? settings.format : .jpeg
         let target = tool == .targetSize ? Int64(settings.targetMB * 1_000_000) : nil
         let maxSide = tool == .photoConvert ? max(asset.pixelWidth, asset.pixelHeight) : settings.maxSide
-        let encoded = try await Task.detached(priority: .userInitiated) {
+        let worker = Task.detached(priority: .userInitiated) {
             try encodePhoto(data: data, format: format, maxSide: maxSide, quality: settings.quality, target: target)
-        }.value
+        }
+        let encoded = try await withTaskCancellationHandler(operation: { try await worker.value }, onCancel: { worker.cancel() })
         try Task.checkCancellation()
         let url = folder.appendingPathComponent(UUID().uuidString).appendingPathExtension(format.type.preferredFilenameExtension ?? "jpg")
         guard let source = CGImageSourceCreateWithData(encoded as CFData, nil), CGImageSourceGetCount(source) > 0 else { throw StudioError.exportFailed }
@@ -125,7 +126,10 @@ enum StudioEngine {
 
     private static func encodePhoto(data: Data, format: StudioFormat, maxSide: Int, quality: Double, target: Int64?) throws -> Data {
         guard let source = CGImageSourceCreateWithData(data as CFData, nil) else { throw StudioError.unavailable }
-        var side = max(64, min(16000, maxSide))
+        let properties = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any]
+        let sourceWidth = properties?[kCGImagePropertyPixelWidth] as? Int ?? maxSide
+        let sourceHeight = properties?[kCGImagePropertyPixelHeight] as? Int ?? maxSide
+        var side = max(1, min(16000, maxSide, max(sourceWidth, sourceHeight)))
         var smallest: Data?
         for _ in 0..<8 {
             try Task.checkCancellation()
@@ -149,7 +153,7 @@ enum StudioEngine {
         return smallest
     }
 
-    private static func avAsset(_ asset: PHAsset) async throws -> AVAsset {
+    static func avAsset(_ asset: PHAsset) async throws -> AVAsset {
         try await withCheckedThrowingContinuation { continuation in
             let options = PHVideoRequestOptions()
             options.version = .current
@@ -201,10 +205,12 @@ enum StudioEngine {
             return try output(asset, url, original: original, target: nil, video: false, gif: tool == .gif)
         }
 
+        if let target {
+            let url = try await TargetVideoEncoder.encode(av, duration: duration, target: target, maxSide: settings.maxSide, folder: folder)
+            return try output(asset, url, original: original, target: target, video: true, gif: false)
+        }
         let presets: [String]
-        if tool == .targetSize {
-            presets = [AVAssetExportPreset1920x1080, AVAssetExportPreset1280x720, AVAssetExportPreset960x540, AVAssetExportPreset640x480, AVAssetExportPresetLowQuality]
-        } else if tool == .videoConvert || tool == .trim {
+        if tool == .videoConvert || tool == .trim {
             presets = [AVAssetExportPresetHighestQuality]
         } else {
             presets = [settings.maxSide >= 1920 ? AVAssetExportPreset1920x1080 : settings.maxSide >= 1280 ? AVAssetExportPreset1280x720 : AVAssetExportPreset640x480]
@@ -231,7 +237,9 @@ enum StudioEngine {
             guard exporter.status == .completed else { try? FileManager.default.removeItem(at: url); continue }
             let value = try output(asset, url, original: original, target: target, video: true, gif: false)
             let check = AVURLAsset(url: url)
-            guard (try await check.load(.duration)).seconds > 0 else { try? FileManager.default.removeItem(at: url); continue }
+            let expected = tool == .trim ? min(duration, settings.end) - max(0, settings.start) : duration
+            do { try await TargetVideoEncoder.validate(check, source: av, expected: expected) }
+            catch { try? FileManager.default.removeItem(at: url); throw error }
             if let old = best {
                 if old.bytes <= value.bytes { try? FileManager.default.removeItem(at: url) }
                 else { try? FileManager.default.removeItem(at: old.url); best = value }
@@ -242,7 +250,7 @@ enum StudioEngine {
         return best
     }
 
-    private static func composition(_ asset: AVAsset, maxSide: Int, fps: Int, duration: Double) async throws -> AVMutableVideoComposition {
+    static func composition(_ asset: AVAsset, maxSide: Int, fps: Int, duration: Double) async throws -> AVMutableVideoComposition {
         guard let track = try await asset.loadTracks(withMediaType: .video).first else { throw StudioError.unavailable }
         let size = try await track.load(.naturalSize)
         let transform = try await track.load(.preferredTransform)
@@ -281,10 +289,12 @@ enum StudioEngine {
         if output.isVideo {
             let generator = AVAssetImageGenerator(asset: AVURLAsset(url: output.url))
             generator.appliesPreferredTrackTransform = true
-            generator.maximumSize = CGSize(width: 800, height: 800)
+            generator.maximumSize = CGSize(width: 2048, height: 2048)
             if let image = try? await generator.image(at: .zero).image { return UIImage(cgImage: image) }
             return nil
         }
-        return UIImage(contentsOfFile: output.url.path)
+        guard let source = CGImageSourceCreateWithURL(output.url as CFURL, nil),
+              let frame = CGImageSourceCreateThumbnailAtIndex(source, 0, [kCGImageSourceCreateThumbnailFromImageAlways: true, kCGImageSourceCreateThumbnailWithTransform: true, kCGImageSourceThumbnailMaxPixelSize: 2048] as CFDictionary) else { return nil }
+        return UIImage(cgImage: frame)
     }
 }

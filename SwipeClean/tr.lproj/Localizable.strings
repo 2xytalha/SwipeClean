@@ -425,3 +425,19 @@
 "Prepare rendered copy" = "İşlenmiş kopyayı hazırla";
 "Rendered copies use the current photo appearance and may not preserve RAW data or all metadata. The original remains unchanged." = "İşlenmiş kopyalar fotoğrafın mevcut görünümünü kullanır; RAW verisini veya tüm üst verileri korumayabilir. Orijinal değişmez.";
 "Save rendered copy to Photos?" = "İşlenmiş kopya Fotoğraflar'a kaydedilsin mi?";
+
+"Target video encoding uses H.264 and mixed stereo AAC audio when present. HDR and original audio tracks may not be preserved." = "Hedef video kodlaması H.264 ve varsa stereo AAC ses kullanır. HDR ve orijinal ses kanalları korunmayabilir.";
+"Preview selected range" = "Seçili aralığı önizle";
+"Preview selected frame" = "Seçili kareyi önizle";
+"Save this copy" = "Bu kopyayı kaydet";
+"Play both" = "İkisini oynat";
+"Restart" = "Baştan başlat";
+"The original plays muted. Trimmed copies begin at their own start time." = "Orijinal sessiz oynatılır. Kesilmiş kopyalar kendi başlangıç zamanından oynatılır.";
+"Compare videos" = "Videoları karşılaştır";
+"Unable to prepare original video" = "Orijinal video hazırlanamadı";
+"Comparison zoom" = "Karşılaştırma yakınlaştırması";
+"Zoom uses preview images, not full-resolution pixel analysis." = "Yakınlaştırma, tam çözünürlüklü piksel analizi yerine önizleme görsellerini kullanır.";
+"Selected frame" = "Seçili kare";
+"Play selected range" = "Seçili aralığı oynat";
+"Playback stops at the selected end." = "Oynatma seçilen bitiş noktasında durur.";
+"Range preview" = "Aralık önizlemesi";

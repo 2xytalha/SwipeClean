@@ -2,6 +2,7 @@ import SwiftUI
 import Photos
 import UIKit
 import AVKit
+import ImageIO
 
 struct MediaStudioView: View {
     @ObservedObject var model: LibraryModel
@@ -53,9 +54,12 @@ private struct StudioWorkspace: View {
     @State private var comparison: StudioOutput?
     @State private var error: String?
     @State private var confirmSave = false
+    @State private var rangePreview = false
     private var chosen: [PHAsset] { model.assets.filter { selected.contains($0.localIdentifier) && tool.accepts($0) } }
     private var duration: Double { max(0.1, chosen.first?.duration ?? 1) }
     private var locked: Bool { busy || saving }
+    private var hasPhotos: Bool { chosen.isEmpty || chosen.contains { $0.mediaType == .image } }
+    private var hasVideos: Bool { chosen.contains { $0.mediaType == .video } }
     var body: some View {
         List {
             Section {
@@ -81,7 +85,7 @@ private struct StudioWorkspace: View {
                 Text(tool.single ? "Choose one item." : "Choose up to 20 items per batch.").font(.caption).foregroundStyle(.secondary)
             }
             Section("Output settings") {
-                if [.photoCompress, .targetSize, .photoConvert, .compare, .resize].contains(tool) {
+                if [.photoCompress, .targetSize, .photoConvert, .compare, .resize].contains(tool) && hasPhotos {
                     if tool == .photoConvert {
                         Picker("Image format", selection: $settings.format) {
                             ForEach(StudioFormat.allCases) { format in Text(verbatim: format.rawValue).tag(format) }
@@ -107,6 +111,7 @@ private struct StudioWorkspace: View {
                     LabeledContent("Target per item", value: MediaSizing.format(Int64(settings.targetMB * 1_000_000)))
                     Slider(value: $settings.targetMB, in: 0.25...100, step: 0.25)
                     Text("Best effort: the target may not be reached. Actual output sizes are shown.").font(.caption).foregroundStyle(.secondary)
+                    if hasVideos { Text("Target video encoding uses H.264 and mixed stereo AAC audio when present. HDR and original audio tracks may not be preserved.").font(.caption).foregroundStyle(.secondary) }
                 }
                 if tool == .videoConvert || tool == .gif {
                     Picker("Frame rate", selection: $settings.fps) {
@@ -123,10 +128,12 @@ private struct StudioWorkspace: View {
                     Slider(value: $settings.end, in: 0...duration, step: 0.1)
                         .onChange(of: settings.end) { _, value in if settings.start > value { settings.start = value } }
                     if tool == .gif { Text("GIF clips are limited to 10 seconds and 640 px.").font(.caption).foregroundStyle(.secondary) }
+                    Button("Preview selected range") { rangePreview = true }.disabled(chosen.isEmpty || settings.end - settings.start < 0.1)
                 }
                 if tool == .frame {
                     LabeledContent("Frame time", value: seconds(settings.frameTime))
                     Slider(value: $settings.frameTime, in: 0...duration, step: 0.1)
+                    Button("Preview selected frame") { rangePreview = true }.disabled(chosen.isEmpty)
                 }
                 Text("Copies may not preserve all original metadata. Live Photos use the separate still-photo tool.").font(.caption).foregroundStyle(.secondary)
             }.disabled(locked)
@@ -162,8 +169,9 @@ private struct StudioWorkspace: View {
                                 if saved.contains(output.id) { Image(systemName: "checkmark.circle.fill").foregroundStyle(.green) }
                             }
                             HStack {
-                                Button { comparison = output } label: { Label("Compare", systemImage: "rectangle.split.2x1") }.buttonStyle(.bordered)
-                                ShareLink(item: output.url) { Label("Share", systemImage: "square.and.arrow.up") }.buttonStyle(.bordered)
+                                Button { comparison = output } label: { Label("Compare", systemImage: "rectangle.split.2x1") }.buttonStyle(.bordered).disabled(locked)
+                                ShareLink(item: output.url) { Label("Share", systemImage: "square.and.arrow.up") }.buttonStyle(.bordered).disabled(locked)
+                                Button { Task { await saveOne(output) } } label: { Image(systemName: saved.contains(output.id) ? "checkmark.circle.fill" : "square.and.arrow.down") }.buttonStyle(.bordered).disabled(locked || saved.contains(output.id)).accessibilityLabel("Save this copy")
                             }
                         }
                     }
@@ -183,6 +191,11 @@ private struct StudioWorkspace: View {
                 StudioAssetPicker(assets: model.assets.filter(tool.accepts), selected: $selected, limit: tool.single ? 1 : 20)
             }
             .sheet(item: $comparison) { output in StudioComparison(output: output) }
+            .sheet(isPresented: $rangePreview) {
+                if let asset = chosen.first {
+                    StudioRangePreview(asset: asset, start: tool == .frame ? settings.frameTime : settings.start, end: tool == .gif ? min(settings.end, settings.start + 10) : settings.end, frameOnly: tool == .frame)
+                }
+            }
             .onChange(of: selected) { _, _ in
                 settings.start = 0; settings.end = duration; settings.frameTime = 0
                 if tool == .gif { settings.end = min(10, duration); settings.fps = 8 }
@@ -197,7 +210,7 @@ private struct StudioWorkspace: View {
                 Button("OK") { error = nil }
             } message: { Text(error ?? "") }
     }
-    private func seconds(_ value: Double) -> String { Duration.seconds(value).formatted(.time(pattern: .minuteSecond)) }
+    private func seconds(_ value: Double) -> String { value.formatted(.number.precision(.fractionLength(1))) + " s" }
     private func cleanFolder() {
         if let folder { try? FileManager.default.removeItem(at: folder) }
         folder = nil
@@ -215,16 +228,25 @@ private struct StudioWorkspace: View {
         catch { self.error = error.localizedDescription; return }
         for asset in inputs {
             if Task.isCancelled { break }
+            let itemFolder = path.appendingPathComponent(UUID().uuidString, isDirectory: true)
             do {
-                let output = try await StudioEngine.process(asset, tool: tool, settings: config, folder: path)
-                if Task.isCancelled { try? FileManager.default.removeItem(at: output.url); break }
+                try FileManager.default.createDirectory(at: itemFolder, withIntermediateDirectories: true)
+                let output = try await StudioEngine.process(asset, tool: tool, settings: config, folder: itemFolder)
+                if Task.isCancelled { try? FileManager.default.removeItem(at: itemFolder); break }
                 outputs.append(output)
             } catch {
+                try? FileManager.default.removeItem(at: itemFolder)
                 if Task.isCancelled { break }
                 failed.append(error.localizedDescription)
             }
             completed += 1
         }
+    }
+    @MainActor private func saveOne(_ output: StudioOutput) async {
+        guard !locked, !saved.contains(output.id) else { return }
+        saving = true; defer { saving = false; model.reload() }
+        do { try await StudioEngine.save(output); saved.insert(output.id) }
+        catch { failed.append(error.localizedDescription) }
     }
     @MainActor private func saveAll() async {
         guard !locked else { return }
@@ -276,9 +298,15 @@ private struct StudioComparison: View {
     let output: StudioOutput
     @Environment(\.dismiss) private var dismiss
     @State private var image: UIImage?
+    @State private var originalImage: UIImage?
     @State private var loaded = false
+    @State private var originalPlayer: AVPlayer?
     @State private var player: AVPlayer?
     @State private var showVideo = false
+    @State private var videoError = false
+    @State private var originalInfo: String?
+    @State private var outputInfo: String?
+    @State private var zoom: CGFloat = 1
     var body: some View {
         NavigationStack {
             ScrollView {
@@ -286,25 +314,45 @@ private struct StudioComparison: View {
                     HStack(alignment: .top, spacing: 8) {
                         VStack(spacing: 8) {
                             Text("Before").font(.headline)
-                            AssetPreview(asset: output.asset).frame(height: 210).clipShape(RoundedRectangle(cornerRadius: 16))
+                            ZStack {
+                                Color.black
+                                if showVideo, let originalPlayer { VideoPlayer(player: originalPlayer) }
+                                else if let originalImage { Image(uiImage: originalImage).resizable().scaledToFit().scaleEffect(zoom).clipped() }
+                                else { AssetPreview(asset: output.asset, thumbnail: true) }
+                            }.frame(height: 240).clipShape(RoundedRectangle(cornerRadius: 16))
                             Text((output.originalBytes == nil ? "≈ " : "") + MediaSizing.format(output.originalEstimate)).font(.subheadline)
+                            if let originalInfo { Text(originalInfo).font(.caption).foregroundStyle(.secondary) }
                         }.frame(maxWidth: .infinity)
                         VStack(spacing: 8) {
                             Text("After").font(.headline)
                             ZStack {
                                 Color.black
                                 if showVideo, let player { VideoPlayer(player: player) }
-                                else if let image { Image(uiImage: image).resizable().scaledToFit() }
+                                else if let image { Image(uiImage: image).resizable().scaledToFit().scaleEffect(zoom).clipped() }
                                 else if loaded { Image(systemName: "exclamationmark.triangle").foregroundStyle(.white) }
                                 else { ProgressView().tint(.white) }
-                            }.frame(height: 210).clipShape(RoundedRectangle(cornerRadius: 16))
+                            }.frame(height: 240).clipShape(RoundedRectangle(cornerRadius: 16))
                             Text(MediaSizing.format(output.bytes)).font(.subheadline)
+                            if let outputInfo { Text(outputInfo).font(.caption).foregroundStyle(.secondary) }
                         }.frame(maxWidth: .infinity)
                     }
                     if output.isVideo {
-                        Button("Play output video") {
-                            player = AVPlayer(url: output.url); showVideo = true; player?.play()
-                        }.buttonStyle(.borderedProminent)
+                        if showVideo {
+                            HStack {
+                                Button("Play both") { originalPlayer?.play(); player?.play() }.buttonStyle(.borderedProminent)
+                                Button("Pause") { originalPlayer?.pause(); player?.pause() }.buttonStyle(.bordered)
+                                Button("Restart") { originalPlayer?.seek(to: .zero); player?.seek(to: .zero) }.buttonStyle(.bordered)
+                            }
+                            Text("The original plays muted. Trimmed copies begin at their own start time.").font(.caption).foregroundStyle(.secondary)
+                        } else {
+                            Button("Compare videos") { Task { await preparePlayback() } }.buttonStyle(.borderedProminent).disabled(!loaded)
+                        }
+                        if videoError { Text("Unable to prepare original video").font(.caption).foregroundStyle(.secondary) }
+                    }
+                    if !showVideo, image != nil, originalImage != nil {
+                        LabeledContent("Comparison zoom", value: zoom.formatted(.number.precision(.fractionLength(1))) + "×")
+                        Slider(value: $zoom, in: 1...4, step: 0.1)
+                        Text("Zoom uses preview images, not full-resolution pixel analysis.").font(.caption).foregroundStyle(.secondary)
                     }
                     if let original = output.originalBytes, original > 0 {
                         LabeledContent("Size difference", value: MediaSizing.format(original - output.bytes))
@@ -315,7 +363,120 @@ private struct StudioComparison: View {
                 }.padding(16)
             }.navigationTitle("Quality comparison").navigationBarTitleDisplayMode(.inline)
                 .toolbar { Button("Done") { dismiss() } }
-        }.task { image = await StudioEngine.preview(output); loaded = true }
-            .onDisappear { player?.pause() }
+        }.task { await load() }
+            .onDisappear { player?.pause(); originalPlayer?.pause() }
+    }
+    @MainActor private func load() async {
+        image = await StudioEngine.preview(output)
+        if output.asset.mediaType == .video {
+            if let source = try? await StudioEngine.avAsset(output.asset) {
+                let generator = AVAssetImageGenerator(asset: source)
+                generator.appliesPreferredTrackTransform = true
+                generator.maximumSize = CGSize(width: 2048, height: 2048)
+                if let frame = try? await generator.image(at: .zero).image { originalImage = UIImage(cgImage: frame) }
+                originalInfo = await videoInfo(source)
+            }
+        } else {
+            originalImage = await withCheckedContinuation { continuation in
+                let options = PHImageRequestOptions()
+                options.deliveryMode = .highQualityFormat
+                options.isNetworkAccessAllowed = true
+                PHImageManager.default().requestImage(for: output.asset, targetSize: CGSize(width: 2048, height: 2048), contentMode: .aspectFit, options: options) { image, info in
+                    if (info?[PHImageResultIsDegradedKey] as? Bool) == true { return }
+                    continuation.resume(returning: image)
+                }
+            }
+            originalInfo = "\(output.asset.pixelWidth) × \(output.asset.pixelHeight)"
+        }
+        if output.isVideo { outputInfo = await videoInfo(AVURLAsset(url: output.url)) }
+        else if let source = CGImageSourceCreateWithURL(output.url as CFURL, nil),
+                let props = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any],
+                let w = props[kCGImagePropertyPixelWidth] as? Int, let h = props[kCGImagePropertyPixelHeight] as? Int {
+            outputInfo = "\(w) × \(h)"
+        }
+        loaded = true
+    }
+    private func videoInfo(_ asset: AVAsset) async -> String? {
+        guard let track = try? await asset.loadTracks(withMediaType: .video).first,
+              let size = try? await track.load(.naturalSize),
+              let transform = try? await track.load(.preferredTransform),
+              let fps = try? await track.load(.nominalFrameRate) else { return nil }
+        let bounds = CGRect(origin: .zero, size: size).applying(transform).standardized
+        guard bounds.width.isFinite, bounds.height.isFinite, fps.isFinite else { return nil }
+        return "\(Int(bounds.width.rounded())) × \(Int(bounds.height.rounded())) · " + fps.formatted(.number.precision(.fractionLength(0...2))) + " FPS"
+    }
+    @MainActor private func preparePlayback() async {
+        guard !showVideo else { return }
+        do {
+            let source = try await StudioEngine.avAsset(output.asset)
+            let before = AVPlayer(playerItem: AVPlayerItem(asset: source))
+            before.isMuted = true
+            originalPlayer = before; player = AVPlayer(url: output.url); showVideo = true; videoError = false
+        } catch { videoError = true }
+    }
+}
+
+private struct StudioRangePreview: View {
+    let asset: PHAsset
+    let start: Double
+    let end: Double
+    let frameOnly: Bool
+    @Environment(\.dismiss) private var dismiss
+    @State private var player: AVPlayer?
+    @State private var image: UIImage?
+    @State private var endImage: UIImage?
+    @State private var error = false
+    @State private var loaded = false
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 16) {
+                    if let image {
+                        Text(frameOnly ? "Selected frame" : "Start").font(.headline)
+                        Image(uiImage: image).resizable().scaledToFit().frame(maxWidth: .infinity).clipShape(RoundedRectangle(cornerRadius: 18))
+                    }
+                    if !frameOnly, let endImage {
+                        Text("End").font(.headline)
+                        Image(uiImage: endImage).resizable().scaledToFit().frame(maxWidth: .infinity).clipShape(RoundedRectangle(cornerRadius: 18))
+                    }
+                    if let player, !frameOnly {
+                        VideoPlayer(player: player).frame(height: 240).clipShape(RoundedRectangle(cornerRadius: 18))
+                        Button("Play selected range") {
+                            player.seek(to: CMTime(seconds: start, preferredTimescale: 600), toleranceBefore: .zero, toleranceAfter: .zero) { finished in
+                                if finished { player.play() }
+                            }
+                        }.buttonStyle(.borderedProminent)
+                        Text("Playback stops at the selected end.").font(.caption).foregroundStyle(.secondary)
+                    }
+                    if !loaded { ProgressView().frame(maxWidth: .infinity) }
+                    if error { Text("Unable to prepare original video").foregroundStyle(.secondary) }
+                }.padding(16)
+            }.navigationTitle("Range preview").navigationBarTitleDisplayMode(.inline)
+                .toolbar { Button("Done") { dismiss() } }
+        }.task { await load() }.onDisappear { player?.pause() }
+    }
+    @MainActor private func load() async {
+        defer { loaded = true }
+        do {
+            let av = try await StudioEngine.avAsset(asset)
+            let duration = try await av.load(.duration).seconds
+            guard duration.isFinite, duration > 0 else { throw StudioError.unavailable }
+            let first = max(0, min(start, duration - 0.05))
+            let generator = AVAssetImageGenerator(asset: av)
+            generator.appliesPreferredTrackTransform = true
+            generator.maximumSize = CGSize(width: 1200, height: 1200)
+            generator.requestedTimeToleranceBefore = .zero
+            generator.requestedTimeToleranceAfter = .zero
+            image = UIImage(cgImage: try await generator.image(at: CMTime(seconds: first, preferredTimescale: 600)).image)
+            if !frameOnly {
+                let last = min(end, duration)
+                let frameTime = max(first, min(last - 0.05, duration - 0.05))
+                endImage = UIImage(cgImage: try await generator.image(at: CMTime(seconds: frameTime, preferredTimescale: 600)).image)
+                let item = AVPlayerItem(asset: av)
+                item.forwardPlaybackEndTime = CMTime(seconds: last, preferredTimescale: 600)
+                let value = AVPlayer(playerItem: item)
+                value.seek(to: CMTime(seconds: first, preferredTimescale: 600)); player = value
+            }
+        } catch { self.error = true }
     }
 }

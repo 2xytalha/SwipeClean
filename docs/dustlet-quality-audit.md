@@ -14,6 +14,7 @@
 - [x] More frequent scan progress, distinct photo/video/verification stages; cancellation propagated to worker and active hash request.
 - [x] Invalidate stale results when media revisions or permissions change; do not claim empty results before a completed scan.
 - [x] Initial repair A build 49770648692 succeeded.
+- [x] Expanded repair A build 49772379089, attempt 4, succeeded; unsigned artifact uploaded.
 - [ ] Validate all of the above with a real-device fixture library.
 - [x] Added sparse long-range anchors and conservative same-aspect edit suggestions; still bounded and heuristic.
 - [ ] Calibrate thresholds against diverse face, exposure and edited-copy samples; measure large-library performance.
@@ -23,9 +24,13 @@
 - [ ] Verify RAW/ProRAW rendering, Live Photo still output orientation/metadata, and group UX on real device.
 
 ## Repair B — media tools and personal intelligence
-- [ ] More precise video target-size bitrate control, validate full output duration/audio/orientation; never truncate merely to hit the target.
-- [ ] Fix misleading resolution settings and distinguish actual output dimensions/FPS from requested values.
-- [ ] Zoomable comparison, comparable framing and before/after playback; trim-range preview and better time controls.
+- [x] Implemented H.264 target bitrate budget and bounded retries, no time truncation, reject duration mismatch/missing audio/video track. Stereo AAC mix; HDR and original track layout not guaranteed. Build and device testing pending.
+- [ ] Verify orientation, audio fidelity, duration tolerance and bitrate behavior on real devices.
+- [x] Target-video longest edge now controls encoding; comparison shows actual dimensions and nominal FPS. Hide irrelevant photo quality for video-only selection.
+- [ ] Validate output resolution/FPS, portrait/HDR and variable frame rates.
+- [x] Added shared preview zoom, before/after players, selected-range playback and start/end/frame previews, decimal-second display, individual copy saving.
+- [ ] Validate playback, synchronization, frame accuracy, UI at large Dynamic Type; zoom is preview-resolution only.
+- [x] Photo worker cancellation propagates; downsample output previews and cap image size to source dimensions.
 - [ ] Validate GIF playback/output, HEIC/PNG fidelity, metadata handling, memory limits, cancellation and temporary file cleanup.
 - [ ] Validate multiple saved rules, reference search scope, learning reset/undo and storage-goal recommendations.
 

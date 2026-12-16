@@ -425,3 +425,19 @@
 "Prepare rendered copy" = "Prepare rendered copy";
 "Rendered copies use the current photo appearance and may not preserve RAW data or all metadata. The original remains unchanged." = "Rendered copies use the current photo appearance and may not preserve RAW data or all metadata. The original remains unchanged.";
 "Save rendered copy to Photos?" = "Save rendered copy to Photos?";
+
+"Target video encoding uses H.264 and mixed stereo AAC audio when present. HDR and original audio tracks may not be preserved." = "Target video encoding uses H.264 and mixed stereo AAC audio when present. HDR and original audio tracks may not be preserved.";
+"Preview selected range" = "Preview selected range";
+"Preview selected frame" = "Preview selected frame";
+"Save this copy" = "Save this copy";
+"Play both" = "Play both";
+"Restart" = "Restart";
+"The original plays muted. Trimmed copies begin at their own start time." = "The original plays muted. Trimmed copies begin at their own start time.";
+"Compare videos" = "Compare videos";
+"Unable to prepare original video" = "Unable to prepare original video";
+"Comparison zoom" = "Comparison zoom";
+"Zoom uses preview images, not full-resolution pixel analysis." = "Zoom uses preview images, not full-resolution pixel analysis.";
+"Selected frame" = "Selected frame";
+"Play selected range" = "Play selected range";
+"Playback stops at the selected end." = "Playback stops at the selected end.";
+"Range preview" = "Range preview";

@@ -20,11 +20,13 @@ Implemented first versions of all 10 Media Studio tools: batch photo and video c
 Initial implementations: People (8) — swipe review, possible duplicates and same-number detection, incomplete records, same-container equivalent-vCard merge with group membership checks, selected phone formatting, group creation/rename/membership, VCF export/import, AES-GCM device-bound contact archive and automatic encrypted backups before contact edits. Life (4) — swipe events, possible duplicate events, completed and overdue reminder review. Files (3) — scoped folder SHA-256 duplicate detection, large-file review, audio playback and M4A trimming. Explicit confirmations for destructive operations. Limited contacts access is read-only; mutations require full permission. Calendar covers past two years/next year and excludes recurring, invited and read-only events. Folder scan caps at 5,000 files; file deletion may be permanent. Build v0.5.0 succeeded (49769631879); device QA pending.
 
 ## Repair track — before Phase 4
-The audit in docs/dustlet-quality-audit.md is the source of truth for unfinished behavior. Expanded repair A (v0.5.1 build 7): grouped review, actual verified resource sizes, RAW metadata/rendered copies, sparse long-range anchors and possible same-aspect edits; validation pending. Do not count first implementations as finished.
+The audit in docs/dustlet-quality-audit.md is the source of truth for unfinished behavior. Expanded repair A (v0.5.1 build 7): grouped review, actual verified resource sizes, RAW metadata/rendered copies, sparse long-range anchors and possible same-aspect edits; build succeeded, device validation pending. Do not count first implementations as finished.
+
+Repair B checkpoint (v0.5.2 build 8): target bitrate encoder with full-duration/audio-track checks, actual output dimensions/FPS, shared preview zoom, before/after video players, trim and frame previews, individual save, photo cancellation. Build/device testing pending. No new phase.
 
 ## Remaining quality gaps (audit before final)
 - Multiple named rules implemented in phase 3 (up to 50); device QA pending.
-- Repair A adds separate SHA-256 verification for local, single-resource, unedited photos and videos; visual matching remains distinct. Candidate metadata limits coverage; initial repair build 49770648692 succeeded; expanded repair build and device QA pending.
+- Repair A adds separate SHA-256 verification for local, single-resource, unedited photos and videos; visual matching remains distinct. Candidate metadata limits coverage; initial repair build 49770648692 succeeded; expanded repair build 49772379089 succeeded (attempt 4); device QA pending.
 - More precise video target-size encoding, richer before/after zoom and side-by-side playback.
 - More complete safe contact merge for complementary data, without losing labels, groups or account-specific fields; current merge only equivalent vCard records.
 - Real-device performance, matching accuracy, account permissions, file-provider behavior, data restoration and accessibility tests.
