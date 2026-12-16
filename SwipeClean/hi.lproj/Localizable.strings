@@ -153,3 +153,11 @@
 "Storage is reclaimed after Recently Deleted is emptied." = "हाल में हटाए गए एल्बम को खाली करने पर जगह मिलती है।";
 "Dark photos" = "अंधेरी तस्वीरें";
 "Overexposed photos" = "अधिक एक्सपोज़र वाली तस्वीरें";
+
+"Recommended shots" = "सुझाई गई तस्वीरें";
+"Possible edited copies" = "संभावित संपादित प्रतियाँ";
+"Possible accidental shots" = "संभावित अनजाने में ली गई तस्वीरें";
+"RAW photos" = "RAW फ़ोटो";
+"Live Photos" = "Live Photos";
+"Burst photos" = "बर्स्ट फ़ोटो";
+"Recommended shot — review before deleting" = "सुझाई गई तस्वीर — हटाने से पहले जाँचें";

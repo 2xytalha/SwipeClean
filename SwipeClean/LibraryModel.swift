@@ -2,7 +2,7 @@ import SwiftUI
 import Photos
 
 enum MediaFilter: String, CaseIterable, Identifiable {
-    case all, photos, videos, screenshots, recordings, similar, duplicates, blurry, dark, overexposed, large
+    case all, photos, videos, screenshots, recordings, similar, duplicates, blurry, dark, overexposed, bestShots, editedSimilar, accidental, raw, livePhotos, bursts, large
     var id: String { rawValue }
     var title: LocalizedStringKey {
         switch self {
@@ -16,7 +16,19 @@ enum MediaFilter: String, CaseIterable, Identifiable {
         case .blurry: "Blurry photos"
         case .dark: "Dark photos"
         case .overexposed: "Overexposed photos"
+        case .bestShots: "Recommended shots"
+        case .editedSimilar: "Possible edited copies"
+        case .accidental: "Possible accidental shots"
+        case .raw: "RAW photos"
+        case .livePhotos: "Live Photos"
+        case .bursts: "Burst photos"
         case .large: "Large files"
+        }
+    }
+    var requiresScan: Bool {
+        switch self {
+        case .similar, .duplicates, .blurry, .dark, .overexposed, .bestShots, .editedSimilar, .accidental, .raw: true
+        default: false
         }
     }
     func matches(_ asset: PHAsset) -> Bool {
@@ -27,7 +39,9 @@ enum MediaFilter: String, CaseIterable, Identifiable {
         case .screenshots: asset.mediaSubtypes.contains(.photoScreenshot)
         case .recordings: asset.mediaSubtypes.contains(.videoScreenRecording)
         case .large: MediaSizing.estimate(asset) >= 50_000_000
-        case .similar, .duplicates, .blurry, .dark, .overexposed: false
+        case .livePhotos: asset.mediaSubtypes.contains(.photoLive)
+        case .bursts: asset.burstIdentifier != nil || asset.representsBurst
+        case .similar, .duplicates, .blurry, .dark, .overexposed, .bestShots, .editedSimilar, .accidental, .raw: false
         }
     }
 }
@@ -110,6 +124,10 @@ final class LibraryModel: ObservableObject {
         case .blurry: scanResults.blurry.contains(asset.localIdentifier)
         case .dark: scanResults.dark.contains(asset.localIdentifier)
         case .overexposed: scanResults.overexposed.contains(asset.localIdentifier)
+        case .bestShots: scanResults.bestShots.contains(asset.localIdentifier)
+        case .editedSimilar: scanResults.editedSimilar.contains(asset.localIdentifier)
+        case .accidental: scanResults.accidental.contains(asset.localIdentifier)
+        case .raw: scanResults.raw.contains(asset.localIdentifier)
         default: category.matches(asset)
         }
     }
@@ -208,6 +226,7 @@ final class LibraryModel: ObservableObject {
             rebuildQueue(); rebuildPending(); return
         }
         let options = PHFetchOptions()
+        options.includeAllBurstAssets = true
         options.sortDescriptors = [NSSortDescriptor(key: "creationDate", ascending: false)]
         options.predicate = NSPredicate(format: "mediaType == %d OR mediaType == %d",
                                         PHAssetMediaType.image.rawValue, PHAssetMediaType.video.rawValue)

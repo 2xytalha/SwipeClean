@@ -2,14 +2,14 @@ name: Build Dustlet unsigned IPA
 on:
   workflow_dispatch:
   push:
-    branches: [dustlet]
+    branches: [main]
     paths:
       - 'SwipeClean/**'
       - 'scripts/**'
       - 'project.yml'
       - '.github/workflows/build-ipa.yml'
 permissions:
-  contents: read
+  contents: write
 concurrency:
   group: ipa-${{ github.ref }}
   cancel-in-progress: true
@@ -44,3 +44,18 @@ jobs:
           path: Dustlet-unsigned.ipa
           if-no-files-found: error
           retention-days: 14
+      - name: Publish Dustlet test prerelease
+        if: github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          version=$(/usr/libexec/PlistBuddy -c 'Print CFBundleShortVersionString' Payload/Dustlet.app/Info.plist)
+          tag="dustlet-v${version}"
+          asset="Dustlet-v${version}-unsigned.ipa"
+          cp Dustlet-unsigned.ipa "$asset"
+          if gh release view "$tag" >/dev/null 2>&1; then
+            echo "Release already exists; refusing to overwrite a versioned IPA"
+            exit 1
+          fi
+          gh release create "$tag" "$asset" --target "$GITHUB_SHA" --title "Dustlet v${version} — Test build" --notes-file docs/dustlet-v0.2.0.md --prerelease --latest=false

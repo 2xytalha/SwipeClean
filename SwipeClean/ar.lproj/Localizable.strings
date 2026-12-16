@@ -156,3 +156,11 @@
 "Storage is reclaimed after Recently Deleted is emptied." = "تتحرر المساحة بعد إفراغ المحذوفة مؤخرًا.";
 "Dark photos" = "صور داكنة";
 "Overexposed photos" = "صور مفرطة التعريض";
+
+"Recommended shots" = "اللقطات الموصى بها";
+"Possible edited copies" = "نسخ معدلة محتملة";
+"Possible accidental shots" = "لقطات عرضية محتملة";
+"RAW photos" = "صور RAW";
+"Live Photos" = "صور Live Photo";
+"Burst photos" = "لقطات متتابعة";
+"Recommended shot — review before deleting" = "لقطة موصى بها — راجعها قبل الحذف";

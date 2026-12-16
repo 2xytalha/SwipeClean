@@ -156,3 +156,11 @@
 "Storage is reclaimed after Recently Deleted is emptied." = "最近削除した項目を空にすると容量が解放されます。";
 "Dark photos" = "暗い写真";
 "Overexposed photos" = "露出オーバーの写真";
+
+"Recommended shots" = "おすすめの写真";
+"Possible edited copies" = "編集された可能性のあるコピー";
+"Possible accidental shots" = "誤撮影の可能性がある写真";
+"RAW photos" = "RAW写真";
+"Live Photos" = "Live Photos";
+"Burst photos" = "バースト写真";
+"Recommended shot — review before deleting" = "おすすめの写真 — 削除前に確認";

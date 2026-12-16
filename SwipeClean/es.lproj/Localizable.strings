@@ -153,3 +153,11 @@
 "Storage is reclaimed after Recently Deleted is emptied." = "El espacio se libera al vaciar Eliminado recientemente.";
 "Dark photos" = "Fotos oscuras";
 "Overexposed photos" = "Fotos sobreexpuestas";
+
+"Recommended shots" = "Tomas recomendadas";
+"Possible edited copies" = "Posibles copias editadas";
+"Possible accidental shots" = "Posibles fotos accidentales";
+"RAW photos" = "Fotos RAW";
+"Live Photos" = "Live Photos";
+"Burst photos" = "Ráfagas";
+"Recommended shot — review before deleting" = "Toma recomendada: revisa antes de eliminar";

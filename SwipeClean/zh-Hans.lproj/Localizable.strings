@@ -156,3 +156,11 @@
 "Storage is reclaimed after Recently Deleted is emptied." = "清空最近删除相册后释放存储空间。";
 "Dark photos" = "过暗照片";
 "Overexposed photos" = "过曝照片";
+
+"Recommended shots" = "推荐照片";
+"Possible edited copies" = "可能的编辑副本";
+"Possible accidental shots" = "可能的误拍照片";
+"RAW photos" = "RAW 照片";
+"Live Photos" = "实况照片";
+"Burst photos" = "连拍照片";
+"Recommended shot — review before deleting" = "推荐照片 — 删除前请检查";

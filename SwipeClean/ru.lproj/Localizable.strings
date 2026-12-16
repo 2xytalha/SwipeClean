@@ -153,3 +153,11 @@
 "Storage is reclaimed after Recently Deleted is emptied." = "Место освобождается после очистки «Недавно удалённых».";
 "Dark photos" = "Тёмные фото";
 "Overexposed photos" = "Переэкспонированные фото";
+
+"Recommended shots" = "Рекомендуемые кадры";
+"Possible edited copies" = "Возможные изменённые копии";
+"Possible accidental shots" = "Возможные случайные кадры";
+"RAW photos" = "RAW-фото";
+"Live Photos" = "Live Photos";
+"Burst photos" = "Серийные снимки";
+"Recommended shot — review before deleting" = "Рекомендуемый кадр — проверьте перед удалением";
