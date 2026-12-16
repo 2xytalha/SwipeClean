@@ -53,3 +53,6 @@ User correction: v0.5.8 build 14 now defaults to automatic iCloud loading for vi
 
 ## v0.5.9
 Revision-aware rolling swipe preview buffer, up to 10 cards, three concurrent requests, 40 MiB image budget, reduced window in Low Power Mode, high-quality-only cards, automatic cloud loading follows user setting. No cloud downloads during gallery scan. Build 15 unsigned; device QA pending. Phase 4 still unstarted: Face ID and share extension, 12 languages/RTL and final release checks. User approval required before publishing.
+
+## v0.5.10
+Swipe hot-path repair: group and marked-ID indices, cached review totals, off-main album/RAW lookup, cached UI mark eligibility plus final safety recheck, asynchronous display preparation, coalesced review/learning persistence. Build 16 unsigned. Device frame-time profiling and verification pending.

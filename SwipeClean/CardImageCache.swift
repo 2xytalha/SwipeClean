@@ -111,26 +111,33 @@ final class CardImageCache {
             failed.insert(key)
         }
     }
+    private func finish(_ key: Key, token: UUID, image: UIImage?) {
+        guard flights[key]?.token == token else { return }
+        flights.removeValue(forKey: key)
+        if let image { store(image, for: key) } else { failed.insert(key) }
+        let callbacks = listeners.values.filter { $0.item.key == key }.map(\.callback)
+        for callback in callbacks { callback(image) }
+        pump()
+    }
     private func pump() {
         for entry in prioritized {
             if flights.count >= maximumFlights { break }
             guard images[entry.key] == nil, flights[entry.key] == nil, !failed.contains(entry.key) else { continue }
             let options = Self.options(allowNetwork: entry.key.network)
             options.deliveryMode = .highQualityFormat
-            options.resizeMode = .exact
+            options.resizeMode = .fast
             let token = UUID()
             let request = manager.requestImage(for: entry.asset, targetSize: Self.target, contentMode: .aspectFit, options: options) { [weak self] image, info in
                 let degraded = (info?[PHImageResultIsDegradedKey] as? Bool) == true
                 let cancelled = (info?[PHImageCancelledKey] as? Bool) == true
                 DispatchQueue.main.async {
                     guard let self, self.flights[entry.key]?.token == token, !degraded else { return }
-                    self.flights.removeValue(forKey: entry.key)
                     let result = cancelled ? nil : image
-                    if let result { self.store(result, for: entry.key) }
-                    else { self.failed.insert(entry.key) }
-                    let callbacks = self.listeners.values.filter { $0.item.key == entry.key }.map(\.callback)
-                    for callback in callbacks { callback(result) }
-                    self.pump()
+                    if let result {
+                        result.prepareForDisplay { [weak self] decoded in
+                            DispatchQueue.main.async { self?.finish(entry.key, token: token, image: decoded ?? result) }
+                        }
+                    } else { self.finish(entry.key, token: token, image: nil) }
                 }
             }
             flights[entry.key] = Flight(token: token, request: request)

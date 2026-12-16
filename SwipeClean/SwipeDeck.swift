@@ -19,6 +19,8 @@ struct SwipeDeck: View {
     @State private var compress = false
     @State private var mediaActions = false
     @State private var sourceNames: [String] = []
+    @State private var hasRaw = false
+    @State private var markAllowed = false
 
     private enum Action {
         case keep, delete, favorite, unfavorite
@@ -29,7 +31,7 @@ struct SwipeDeck: View {
             switch self { case .keep: "checkmark"; case .delete: "xmark"; case .favorite: "heart.fill"; case .unfavorite: "heart.slash" }
         }
     }
-    private var canDelete: Bool { ready && model.canMark(asset) }
+    private var canDelete: Bool { ready && markAllowed }
     private var direction: Action? {
         guard max(abs(offset.width),abs(offset.height)) > 14 else { return nil }
         if abs(offset.width) > abs(offset.height) {
@@ -117,10 +119,10 @@ struct SwipeDeck: View {
                 control("arrow.up.left.and.arrow.down.right", "Full screen", .secondary) { preview = true }
                 control("checkmark", "Keep", Color.accentColor, prominent: true) { perform(.keep) }
             }.frame(maxWidth: .infinity).environment(\.layoutDirection, .leftToRight).disabled(committing)
-            if ready && !model.canMark(asset) {
+            if ready && !markAllowed {
                 Label("Protected from marking", systemImage: "lock.shield").font(.caption).foregroundStyle(.secondary)
             }
-            if asset.mediaSubtypes.contains(.photoLive) || PHAssetResource.assetResources(for: asset).contains(where: { UTType($0.uniformTypeIdentifier)?.conforms(to: .rawImage) == true }) {
+            if asset.mediaSubtypes.contains(.photoLive) || hasRaw {
                 Button { mediaActions = true } label: { Label("Media actions", systemImage: "ellipsis.circle").font(.subheadline) }.disabled(committing)
             }
         }
@@ -136,20 +138,30 @@ struct SwipeDeck: View {
                 model.reload()
             }
         }
-        .task(id: asset.localIdentifier) {
-            let albums = PHAssetCollection.fetchAssetCollectionsContaining(asset, with: .album, options: nil)
-            var names: [String] = []
-            albums.enumerateObjects { album, _, _ in
-                if let name = album.localizedTitle { names.append(name) }
-            }
-            sourceNames = Array(Set(names)).sorted()
+        .task(id: CardImageCache.revisionKey(asset)) {
+            markAllowed = model.canMark(asset)
+            let current = asset
+            let metadata = await Task.detached(priority: .utility) {
+                let albums = PHAssetCollection.fetchAssetCollectionsContaining(current, with: .album, options: nil)
+                var names: [String] = []
+                albums.enumerateObjects { album, _, _ in if let name = album.localizedTitle { names.append(name) } }
+                let raw = PHAssetResource.assetResources(for: current).contains { UTType($0.uniformTypeIdentifier)?.conforms(to: .rawImage) == true }
+                return (Array(Set(names)).sorted(), raw)
+            }.value
+            guard !Task.isCancelled else { return }
+            sourceNames = metadata.0; hasRaw = metadata.1
         }
+        .onChange(of: model.pending.count) { _, _ in markAllowed = model.canMark(asset) }
+        .onChange(of: model.scanFinished) { _, _ in markAllowed = model.canMark(asset) }
+        .onChange(of: model.scanProgress == nil) { _, _ in markAllowed = model.canMark(asset) }
+        .onChange(of: model.protectFavorites) { _, _ in markAllowed = model.canMark(asset) }
+        .onChange(of: model.favorite(asset)) { _, _ in markAllowed = model.canMark(asset) }
     }
     private func reset() {
         withAnimation(reduceMotion ? nil : .spring(response: 0.27, dampingFraction: 0.82)) { offset = .zero; effect = nil; burst = false }
     }
     private func perform(_ action: Action) {
-        guard !committing, action != .delete || canDelete else { reset(); return }
+        guard !committing, action != .delete || (canDelete && model.canMark(asset)) else { reset(); return }
         if (action == .favorite && model.favorite(asset)) || (action == .unfavorite && !model.favorite(asset)) { reset(); return }
         committing = true
         UIImpactFeedbackGenerator(style: .medium).impactOccurred()

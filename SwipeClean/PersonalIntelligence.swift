@@ -82,6 +82,8 @@ final class PersonalIntelligence: ObservableObject {
         didSet { UserDefaults.standard.set(enabled, forKey: "Dustlet.learning.enabled") }
     }
     @Published private var events: [LearningEvent] = []
+    private let learningSaveQueue = DispatchQueue(label: "Dustlet.learning.save", qos: .utility)
+    private var learningSaveTask: Task<Void, Never>?
     @Published var savedRules: [NamedCleanupRule] = [] {
         didSet { if let data = try? JSONEncoder().encode(savedRules) { UserDefaults.standard.set(data, forKey: "Dustlet.cleanup.rules") } }
     }
@@ -120,7 +122,21 @@ final class PersonalIntelligence: ObservableObject {
         events = []; persist()
     }
     private func persist() {
-        if let data = try? JSONEncoder().encode(events) { UserDefaults.standard.set(data, forKey: "Dustlet.learning.events") }
+        learningSaveTask?.cancel()
+        learningSaveTask = Task { [weak self] in
+            do { try await Task.sleep(for: .milliseconds(400)) } catch { return }
+            self?.writeEvents()
+        }
+    }
+    private func writeEvents() {
+        let snapshot = events
+        learningSaveQueue.async {
+            if let data = try? JSONEncoder().encode(snapshot) { UserDefaults.standard.set(data, forKey: "Dustlet.learning.events") }
+        }
+    }
+    func flushProgress() {
+        learningSaveTask?.cancel(); learningSaveTask = nil
+        writeEvents(); learningSaveQueue.sync {}
     }
     func suggestions(_ assets: [PHAsset]) -> [CleanupSuggestion] {
         guard enabled else { return [] }
