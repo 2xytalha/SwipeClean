@@ -14,7 +14,7 @@ Implemented initial versions of all 12 selected features: Vision similarity, bes
 Local image/video comparisons are bounded, heuristics may miss or misclassify. Album deletion requires full permission and revalidation. Live Photo conversion saves a new still, original kept. On-device validation pending.
 
 ## Phase 2 — v0.4.0
-Media Studio (10 tools) and Personal Intelligence (5 features). Pending.
+Implemented first versions of all 10 Media Studio tools: batch photo and video compression, per-item target size (best effort), JPEG/PNG/HEIC, resolution/FPS conversion, trim, GIF (10 seconds/640px), frame extraction, batch photo resize, before/after comparison. Batch limit 20. Outputs are new files, explicit save only. Local learning (opt-in), personalized category suggestions, estimated storage target, one editable persisted smart rule, reference search (up to 1,500 recent local images, 100 results). No automatic deletion. English/Turkish added; device QA and build verification pending.
 
 ## Phase 3 — v0.5.0
 People (8), Calendar/Reminders (4), Files/Audio (3). Pending.

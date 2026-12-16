@@ -2,7 +2,7 @@ import SwiftUI
 import Photos
 
 enum MediaFilter: String, CaseIterable, Identifiable {
-    case all, photos, videos, screenshots, recordings, similar, duplicates, blurry, dark, overexposed, bestShots, editedSimilar, accidental, raw, livePhotos, bursts, closedEyes, similarVideos, duplicateVideos, large
+    case all, photos, videos, screenshots, recordings, similar, duplicates, blurry, dark, overexposed, bestShots, editedSimilar, accidental, raw, livePhotos, bursts, closedEyes, similarVideos, duplicateVideos, personal, large
     var id: String { rawValue }
     var title: LocalizedStringKey {
         switch self {
@@ -25,6 +25,7 @@ enum MediaFilter: String, CaseIterable, Identifiable {
         case .closedEyes: "Possible closed eyes"
         case .similarVideos: "Similar videos"
         case .duplicateVideos: "Possible duplicate videos"
+        case .personal: "Personal review"
         case .large: "Large files"
         }
     }
@@ -37,6 +38,7 @@ enum MediaFilter: String, CaseIterable, Identifiable {
     func matches(_ asset: PHAsset) -> Bool {
         switch self {
         case .all: true
+        case .personal: false
         case .photos: asset.mediaType == .image
         case .videos: asset.mediaType == .video
         case .screenshots: asset.mediaSubtypes.contains(.photoScreenshot)
@@ -68,6 +70,8 @@ struct Decision: Codable {
 
 @MainActor
 final class LibraryModel: ObservableObject {
+    let intelligence = PersonalIntelligence()
+    private var personalIDs: [String: Int] = [:]
     @Published var albumID: String? { didSet { rebuildQueue() } }
     @Published private(set) var albums: [AlbumEntry] = []
     @Published private(set) var scanResults = SmartResults()
@@ -81,7 +85,7 @@ final class LibraryModel: ObservableObject {
     @Published var authorization = PHPhotoLibrary.authorizationStatus(for: .readWrite)
     @Published private(set) var assets: [PHAsset] = []
     @Published private(set) var decisions: [Decision] = []
-    @Published var filter: MediaFilter = .all { didSet { if filter != .bursts { burstID = nil }; rebuildQueue() } }
+    @Published var filter: MediaFilter = .all { didSet { if filter != .bursts { burstID = nil }; if filter != .personal { personalIDs = [:] }; rebuildQueue() } }
     @Published private(set) var burstID: String?
     @Published var month: String? = nil { didSet { rebuildQueue() } }
     @Published var order: MediaOrder = .newest {
@@ -135,6 +139,7 @@ final class LibraryModel: ObservableObject {
         case .closedEyes: scanResults.closedEyes.contains(asset.localIdentifier)
         case .similarVideos: scanResults.similarVideos.contains(asset.localIdentifier)
         case .duplicateVideos: scanResults.duplicateVideos.contains(asset.localIdentifier)
+        case .personal: personalIDs[asset.localIdentifier] != nil && !favorite(asset)
         default: category.matches(asset)
         }
     }
@@ -164,6 +169,14 @@ final class LibraryModel: ObservableObject {
         albumID = album
         self.month = month
         filter = category
+    }
+    func selectPersonal(_ assets: [PHAsset]) {
+        guard authorized else { return }
+        personalIDs = [:]
+        for (index, asset) in assets.enumerated() where !favorite(asset) {
+            if personalIDs[asset.localIdentifier] == nil { personalIDs[asset.localIdentifier] = index }
+        }
+        select(.personal)
     }
     func startScan() {
         guard authorized, scanTask == nil else { return }
@@ -205,6 +218,9 @@ final class LibraryModel: ObservableObject {
             filtered = matches.sorted {
                 (randomRanks[$0.localIdentifier] ?? 0) < (randomRanks[$1.localIdentifier] ?? 0)
             }
+        }
+        if filter == .personal {
+            filtered.sort { (personalIDs[$0.localIdentifier] ?? Int.max) < (personalIDs[$1.localIdentifier] ?? Int.max) }
         }
         if filter == .similar || filter == .bestShots || filter == .editedSimilar {
             let positions = Dictionary(uniqueKeysWithValues: filtered.enumerated().map { ($0.element.localIdentifier, $0.offset) })
@@ -294,6 +310,7 @@ final class LibraryModel: ObservableObject {
         guard !deleting, remaining.first?.localIdentifier == asset.localIdentifier,
               !(delete && protectFavorites && favorite(asset)) else { return }
         decisions.append(Decision(id: asset.localIdentifier, delete: delete))
+        intelligence.record(asset, delete: delete)
         decisionIDs.insert(asset.localIdentifier)
         remaining = remaining.dropFirst()
         if delete { pending.append(asset) }
@@ -301,6 +318,7 @@ final class LibraryModel: ObservableObject {
     }
     func undo() {
         guard !deleting, !decisions.isEmpty else { return }
+        if let last = decisions.last { intelligence.remove(last.id) }
         decisions.removeLast()
         reindex()
         rebuildQueue()
@@ -309,6 +327,7 @@ final class LibraryModel: ObservableObject {
     }
     func restore(_ asset: PHAsset) {
         guard !deleting else { return }
+        intelligence.remove(asset.localIdentifier)
         decisions.removeAll { $0.id == asset.localIdentifier }
         reindex()
         rebuildQueue()
@@ -317,6 +336,7 @@ final class LibraryModel: ObservableObject {
     }
     func clearProgress() {
         guard !deleting else { return }
+        for decision in decisions { intelligence.remove(decision.id) }
         decisions.removeAll()
         reindex()
         rebuildQueue()
