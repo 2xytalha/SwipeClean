@@ -62,3 +62,6 @@ Screen-recording-driven transition repair: real next-card layer, revision-aware 
 
 ## v0.5.12
 Native UIKit swipe motion layer: stable hosted card content, UIPanGestureRecognizer, velocity-aware UIViewPropertyAnimator, animation-completion commit and interruptible spring return. Preserves SwiftUI design, current/next previews, iCloud settings and final mark checks. Build 18 unsigned. Device animation QA pending.
+
+## v0.5.13
+Fix rolling preview starvation after memory eviction, expand bounded window to 16, separate transient eviction and real failure, request deadlines, release delivered callbacks/obsolete listeners, explicit hosting-controller teardown, anonymous copyable diagnostics. Build 19 unsigned. Sustained device test pending.

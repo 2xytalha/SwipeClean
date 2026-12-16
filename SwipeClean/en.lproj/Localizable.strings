@@ -580,3 +580,6 @@
 "On by default: visible photos and videos can load from iCloud. Turn off for a local-only review; you can still load individual items manually. Gallery scans and automatic prefetch never download originals from iCloud." = "On by default: visible photos and videos can load from iCloud. Turn off for a local-only review; you can still load individual items manually. Gallery scans and automatic prefetch never download originals from iCloud.";
 
 "On by default: visible photos and videos can load from iCloud. Turn off for a local-only review; you can still load individual items manually. A small rolling preview buffer prepares upcoming cards. Gallery scans never download from iCloud." = "On by default: visible photos and videos can load from iCloud. Turn off for a local-only review; you can still load individual items manually. A small rolling preview buffer prepares upcoming cards. Gallery scans never download from iCloud.";
+
+"Copy swipe performance report" = "Copy swipe performance report";
+"Copies anonymous preview buffer statistics to the clipboard. No photo names or identifiers are included." = "Copies anonymous preview buffer statistics to the clipboard. No photo names or identifiers are included.";

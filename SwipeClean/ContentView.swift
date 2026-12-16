@@ -622,6 +622,13 @@ struct ContentView: View {
                     Button { personal = true } label: { Label("Personal intelligence", systemImage: "brain") }
                     Button { if let url = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(url) } } label: { Label("Manage permissions", systemImage: "hand.raised") }
                 }
+                Section {
+                    Button {
+                        UIPasteboard.general.string = CardImageCache.shared.report()
+                    } label: { Label("Copy swipe performance report", systemImage: "waveform.path.ecg") }
+                } footer: {
+                    Text("Copies anonymous preview buffer statistics to the clipboard. No photo names or identifiers are included.")
+                }
                 Section("Safety") {
                     Toggle("Protect favorites", isOn: $protectFavorites)
                     Button("Reset review progress", role: .destructive) { reset = true }
@@ -634,7 +641,7 @@ struct ContentView: View {
                     Link(destination: URL(string: "https://talhaates.qd.je")!) {
                         Label("Website", systemImage: "globe")
                     }
-                    LabeledContent("Version", value: Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "0.5.9")
+                    LabeledContent("Version", value: Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "0.5.13")
                 }
                 Section("Privacy") {
                     Text("No account, ads or analytics. Processing stays on your device. Apple Photos may download iCloud previews; exported copies and backups are shared only when you choose.")

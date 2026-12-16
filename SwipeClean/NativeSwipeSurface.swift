@@ -17,6 +17,24 @@ enum SwipeMotionAction: Hashable, CaseIterable {
     }
 }
 
+// Aggregate callback cadence during gestures only; no image identifiers or recording.
+@MainActor
+final class SwipeFrameMetrics {
+    static let shared = SwipeFrameMetrics()
+    private var samples = 0
+    private var late = 0
+    private var maxGap: Double = 0
+    func record(gap: Double, expected: Double) {
+        guard gap > 0, expected > 0 else { return }
+        samples += 1
+        if gap > expected * 1.5 { late += 1 }
+        maxGap = max(maxGap, gap)
+    }
+    var report: String {
+        "Motion callback samples: \(samples), late: \(late), max gap: \(Int(maxGap * 1000)) ms"
+    }
+}
+
 @MainActor
 final class SwipeMotionDriver: ObservableObject {
     fileprivate var request: ((SwipeMotionAction) -> Void)?
@@ -62,17 +80,19 @@ struct NativeSwipeSurface<Content: View>: UIViewControllerRepresentable {
         driver.cancelRequest = { [weak controller] in controller?.cancelMotion() }
     }
     static func dismantleUIViewController(_ controller: NativeSwipeController<Content>, coordinator: ()) {
-        controller.cancelMotion()
+        controller.tearDown()
     }
 }
 
 @MainActor
 final class NativeSwipeController<Content: View>: UIViewController, UIGestureRecognizerDelegate {
-    private let host: UIHostingController<Content>
+    private let host: UIHostingController<AnyView>
     private let moving = UIView()
     private let feedback = UIImageView()
     private let haptic = UIImpactFeedbackGenerator(style: .medium)
     private var animator: UIViewPropertyAnimator?
+    private var displayLink: CADisplayLink?
+    private var lastFrameTime: CFTimeInterval?
     private var exiting = false
     private var panning = false
     private var translation = CGPoint.zero
@@ -90,7 +110,7 @@ final class NativeSwipeController<Content: View>: UIViewController, UIGestureRec
     var commit: (SwipeMotionAction) -> Bool = { _ in false }
     var doubleTap: () -> Void = {}
 
-    init(content: Content) { host = UIHostingController(rootView: content); super.init(nibName: nil, bundle: nil) }
+    init(content: Content) { host = UIHostingController(rootView: AnyView(content)); super.init(nibName: nil, bundle: nil) }
     required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
 
     override func viewDidLoad() {
@@ -146,7 +166,7 @@ final class NativeSwipeController<Content: View>: UIViewController, UIGestureRec
     func updateContent(_ content: Content) {
         // Keep a drag's render tree stable, then apply the latest metadata.
         if panning || exiting { pendingContent = content }
-        else { host.rootView = content }
+        else { host.rootView = AnyView(content) }
     }
     private func applyPendingContent() {
         if let content = pendingContent { pendingContent = nil; host.rootView = content }
@@ -192,6 +212,22 @@ final class NativeSwipeController<Content: View>: UIViewController, UIGestureRec
         feedback.alpha = amount
         feedback.transform = CGAffineTransform(scaleX: max(0.35, amount), y: max(0.35, amount))
     }
+    private func startFrameSampling() {
+        guard displayLink == nil else { return }
+        lastFrameTime = nil
+        let link = CADisplayLink(target: self, selector: #selector(sampleFrame(_:)))
+        link.add(to: .main, forMode: .common)
+        displayLink = link
+    }
+    private func stopFrameSampling() {
+        displayLink?.invalidate(); displayLink = nil; lastFrameTime = nil
+    }
+    @objc private func sampleFrame(_ link: CADisplayLink) {
+        if let lastFrameTime {
+            SwipeFrameMetrics.shared.record(gap: link.timestamp - lastFrameTime, expected: link.targetTimestamp - link.timestamp)
+        }
+        lastFrameTime = link.timestamp
+    }
     @objc private func drag(_ gesture: UIPanGestureRecognizer) {
         guard !exiting else { return }
         switch gesture.state {
@@ -203,6 +239,7 @@ final class NativeSwipeController<Content: View>: UIViewController, UIGestureRec
             panOrigin = CGPoint(x: currentTransform.tx, y: currentTransform.ty)
             panPermissions = Set(SwipeMotionAction.allCases.filter { allowed($0) })
             panning = true
+            startFrameSampling()
             haptic.prepare()
         case .changed:
             let p = gesture.translation(in: view)
@@ -238,6 +275,7 @@ final class NativeSwipeController<Content: View>: UIViewController, UIGestureRec
         generation += 1
         let token = generation
         exiting = true
+        startFrameSampling()
         haptic.impactOccurred()
         showFeedback(action, amount: 1)
         if reduceMotion {
@@ -279,6 +317,7 @@ final class NativeSwipeController<Content: View>: UIViewController, UIGestureRec
     private func complete(_ action: SwipeMotionAction, token: Int) {
         guard token == generation else { return }
         animator = nil
+        stopFrameSampling()
         let accepted = commit(action)
         if accepted && action.horizontal {
             // The old controller stays offscreen until SwiftUI replaces it.
@@ -296,17 +335,27 @@ final class NativeSwipeController<Content: View>: UIViewController, UIGestureRec
         exiting = false; panning = false; translation = .zero
         showFeedback(nil, amount: 0)
         applyPendingContent()
-        if reduceMotion { moving.transform = .identity; return }
+        if reduceMotion { moving.transform = .identity; stopFrameSampling(); return }
         let token = generation
         let next = UIViewPropertyAnimator(duration: 0.27, dampingRatio: 0.82) { [weak self] in self?.moving.transform = .identity }
         animator = next
         next.addCompletion { [weak self] _ in
             guard let self, self.generation == token else { return }
             self.animator = nil
+            self.stopFrameSampling()
         }
         next.startAnimation()
     }
+    func tearDown() {
+        cancelMotion()
+        allowed = { _ in false }; commit = { _ in false }; doubleTap = {}
+        host.rootView = AnyView(EmptyView())
+        if host.parent != nil {
+            host.willMove(toParent: nil); host.view.removeFromSuperview(); host.removeFromParent()
+        }
+    }
     func cancelMotion() {
+        stopFrameSampling()
         generation += 1
         animator?.stopAnimation(true); animator = nil
         exiting = false; panning = false; translation = .zero
