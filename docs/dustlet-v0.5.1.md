@@ -12,4 +12,7 @@
 - En iyi kare sıralamasında olası kapalı göz cezası ve sınırlı ek benzerlik karşılaştırması.
 - Otomatik silme yok. Türkçe/İngilizce, iOS 18+ unsigned test sürümü. Yeni faz yok.
 
-Build and real-device QA required.
+- Additional repair: grouped comparison/marking for similar photos, verified duplicates and bursts; RAW metadata, original size after export and rendered JPEG/HEIC copies; sparse long-range matching and possible same-aspect edits.
+- Ek düzeltme: benzer fotoğraf, doğrulanmış mükerrer ve seri çekim gruplarında inceleme; RAW bilgileri, dışa aktarma sonrası gerçek boyut ve JPEG/HEIC kopyası; sınırlı uzun mesafeli benzerlik ve aynı oranlı düzenleme önerileri.
+
+Build and real-device QA required for the expanded repair.

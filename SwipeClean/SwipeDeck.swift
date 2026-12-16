@@ -1,6 +1,7 @@
 import SwiftUI
 import Photos
 import UIKit
+import UniformTypeIdentifiers
 
 struct SwipeDeck: View {
     let asset: PHAsset
@@ -116,7 +117,7 @@ struct SwipeDeck: View {
                 control("arrow.up.left.and.arrow.down.right", "Full screen", .secondary) { preview = true }
                 control("checkmark", "Keep", Color.accentColor, prominent: true) { perform(.keep) }
             }.frame(maxWidth: .infinity).environment(\.layoutDirection, .leftToRight).disabled(committing)
-            if asset.mediaSubtypes.contains(.photoLive) || model.scanResults.raw.contains(asset.localIdentifier) {
+            if asset.mediaSubtypes.contains(.photoLive) || PHAssetResource.assetResources(for: asset).contains(where: { UTType($0.uniformTypeIdentifier)?.conforms(to: .rawImage) == true }) {
                 Button { mediaActions = true } label: { Label("Media actions", systemImage: "ellipsis.circle").font(.subheadline) }.disabled(committing)
             }
         }

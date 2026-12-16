@@ -98,6 +98,7 @@ enum ExactMediaVerifier {
                     if candidate.video { result.verifiedVideos.insert(candidate.id) }
                     else { result.verifiedPhotos.insert(candidate.id) }
                     result.verifiedGroups[candidate.id] = key
+                    if let byteString = hash.split(separator: ":").first, let bytes = Int64(byteString) { result.verifiedBytes[candidate.id] = bytes }
                 }
             }
         }

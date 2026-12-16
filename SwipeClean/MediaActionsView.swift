@@ -133,11 +133,17 @@ struct MediaActionsView: View {
     @State private var copied = false
     @State private var exported: URL?
     @State private var confirmStill = false
+    @State private var rendered: StudioOutput?
+    @State private var renderedFolder: URL?
+    @State private var renderFormat: StudioFormat = .jpeg
+    @State private var renderSaved = false
+    @State private var confirmRenderSave = false
     @State private var error: String?
 
-    private var raw: Bool {
-        PHAssetResource.assetResources(for: asset).contains { UTType($0.uniformTypeIdentifier)?.conforms(to: .rawImage) == true }
+    private var rawResource: PHAssetResource? {
+        PHAssetResource.assetResources(for: asset).first { UTType($0.uniformTypeIdentifier)?.conforms(to: .rawImage) == true }
     }
+    private var raw: Bool { rawResource != nil }
 
     var body: some View {
         NavigationStack {
@@ -151,13 +157,30 @@ struct MediaActionsView: View {
                         }.disabled(busy || copied)
                         Text("A new still photo is saved. The original Live Photo is kept.").font(.footnote).foregroundStyle(.secondary)
                     }
-                    if raw {
+                    if let rawResource {
+                        LabeledContent("Original file", value: rawResource.originalFilename)
+                        LabeledContent("Resolution", value: "\(asset.pixelWidth) × \(asset.pixelHeight)")
+                        LabeledContent("RAW format", value: UTType(rawResource.uniformTypeIdentifier)?.preferredFilenameExtension?.uppercased() ?? rawResource.uniformTypeIdentifier)
                         if let exported {
+                            if let bytes = try? exported.resourceValues(forKeys: [.fileSizeKey]).fileSize { LabeledContent("Original size", value: MediaSizing.format(Int64(bytes))) }
                             ShareLink(item: exported) { Label("Share original RAW file", systemImage: "square.and.arrow.up") }
                         } else {
                             Button { Task { await exportRaw() } } label: { Label("Prepare RAW export", systemImage: "square.and.arrow.up") }.disabled(busy)
                         }
                         Text("The original RAW data is exported without conversion.").font(.footnote).foregroundStyle(.secondary)
+                        Picker("Rendered copy format", selection: $renderFormat) {
+                            Text("JPEG").tag(StudioFormat.jpeg)
+                            Text("HEIC").tag(StudioFormat.heic)
+                        }.disabled(busy || rendered != nil)
+                        if let rendered {
+                            LabeledContent("Rendered size", value: MediaSizing.format(rendered.bytes))
+                            ShareLink(item: rendered.url) { Label("Share rendered copy", systemImage: "square.and.arrow.up") }
+                            Button(renderSaved ? "Copy saved" : "Save rendered copy") { confirmRenderSave = true }.disabled(busy || renderSaved)
+                            Button("Discard rendered copy", role: .destructive) { clearRender() }.disabled(busy)
+                        } else {
+                            Button("Prepare rendered copy") { Task { await render() } }.disabled(busy)
+                        }
+                        Text("Rendered copies use the current photo appearance and may not preserve RAW data or all metadata. The original remains unchanged.").font(.caption).foregroundStyle(.secondary)
                     }
                     if busy { ProgressView() }
                 }
@@ -169,11 +192,39 @@ struct MediaActionsView: View {
                 Button("Save as still photo") { Task { await saveStill() } }
                 Button("Cancel", role: .cancel) {}
             }
+            .confirmationDialog("Save rendered copy to Photos?", isPresented: $confirmRenderSave, titleVisibility: .visible) {
+                Button("Save rendered copy") { Task { await saveRender() } }
+                Button("Cancel", role: .cancel) {}
+            }
             .alert("Operation failed", isPresented: Binding(get: { error != nil }, set: { if !$0 { error = nil } })) {
                 Button("OK") { error = nil }
             } message: { Text(error ?? "") }
         }
-        .onDisappear { if let exported { try? FileManager.default.removeItem(at: exported.deletingLastPathComponent()) } }
+        .onDisappear { if let exported { try? FileManager.default.removeItem(at: exported.deletingLastPathComponent()) }; clearRender() }
+    }
+    private func clearRender() {
+        if let renderedFolder { try? FileManager.default.removeItem(at: renderedFolder) }
+        rendered = nil; renderedFolder = nil; renderSaved = false
+    }
+    @MainActor private func render() async {
+        guard raw, !busy, rendered == nil else { return }
+        busy = true; defer { busy = false }
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("Dustlet-Rendered-" + UUID().uuidString, isDirectory: true)
+        do {
+            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+            renderedFolder = folder
+            var settings = StudioSettings()
+            settings.format = renderFormat; settings.quality = 0.95
+            rendered = try await StudioEngine.process(asset, tool: .photoConvert, settings: settings, folder: folder)
+        } catch {
+            clearRender(); self.error = error.localizedDescription
+        }
+    }
+    @MainActor private func saveRender() async {
+        guard let rendered, !busy, !renderSaved else { return }
+        busy = true; defer { busy = false }
+        do { try await StudioEngine.save(rendered); renderSaved = true; model.reload() }
+        catch { self.error = error.localizedDescription }
     }
     @MainActor private func saveStill() async {
         guard !busy, !copied else { return }

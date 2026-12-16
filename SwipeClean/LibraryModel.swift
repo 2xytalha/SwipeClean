@@ -351,6 +351,41 @@ final class LibraryModel: ObservableObject {
         rebuildQueue()
         rebuildPending()
     }
+    func groupCandidates(_ category: MediaFilter) -> [MediaReviewGroup] {
+        guard authorized, !category.requiresScan || scanFinished else { return [] }
+        let pool = assets.filter { self.matches($0, category) }
+        let verified = category == .verifiedPhotos || category == .verifiedVideos
+        let grouped = Dictionary(grouping: pool) { asset in
+            if category == .bursts { return asset.burstIdentifier ?? asset.localIdentifier }
+            if verified { return scanResults.verifiedGroups[asset.localIdentifier] ?? asset.localIdentifier }
+            return scanResults.groupByID[asset.localIdentifier] ?? asset.localIdentifier
+        }
+        return grouped.filter { $0.value.count > 1 }.map { id, items in
+            let ordered = items.sorted { a,b in
+                if favorite(a) != favorite(b) { return favorite(a) }
+                let ab = scanResults.bestShots.contains(a.localIdentifier) || a.representsBurst
+                let bb = scanResults.bestShots.contains(b.localIdentifier) || b.representsBurst
+                if ab != bb { return ab }
+                return (a.creationDate ?? .distantPast) > (b.creationDate ?? .distantPast)
+            }
+            return MediaReviewGroup(id: id, assets: ordered)
+        }.sorted { ($0.assets.first?.creationDate ?? .distantPast) > ($1.assets.first?.creationDate ?? .distantPast) }
+    }
+    func groupMark(_ ids: Set<String>, groupID: String, category: MediaFilter) -> Bool {
+        guard authorized, !deleting, !ids.isEmpty else { return false }
+        reload()
+        guard authorized, category == .bursts || scanFinished,
+              let group = groupCandidates(category).first(where: { $0.id == groupID }) else { return false }
+        let pendingIDs = Set(pending.map(\.localIdentifier))
+        let allowed = Set(group.assets.filter { !favorite($0) && !decisionIDs.contains($0.localIdentifier) }.map(\.localIdentifier))
+        guard ids.isSubset(of: allowed), group.assets.contains(where: { !ids.contains($0.localIdentifier) && !pendingIDs.contains($0.localIdentifier) }) else { return false }
+        for asset in group.assets where ids.contains(asset.localIdentifier) {
+            decisions.append(Decision(id: asset.localIdentifier, delete: true))
+            intelligence.record(asset, delete: true)
+        }
+        reindex(); rebuildQueue(); rebuildPending(); persist()
+        return true
+    }
     func decide(_ asset: PHAsset, delete: Bool) {
         guard !deleting, remaining.first?.localIdentifier == asset.localIdentifier,
               !(delete && protectFavorites && favorite(asset)) else { return }

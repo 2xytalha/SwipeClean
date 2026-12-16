@@ -25,6 +25,7 @@ struct ContentView: View {
     @State private var chooseAlbum = false
     @State private var albumTools = false
     @State private var burstPicker = false
+    @State private var groupReview: MediaFilter?
     @State private var studio = false
     @State private var personal = false
     @State private var people = false
@@ -113,6 +114,7 @@ struct ContentView: View {
                 NavigationStack { photoPermission.toolbar { Button("Done") { personal = false } } }
             }
         }
+        .sheet(item: $groupReview) { category in MediaGroupReview(model: model, category: category) }
         .sheet(isPresented: $burstPicker) {
             NavigationStack {
                 List {
@@ -254,7 +256,8 @@ struct ContentView: View {
                     category(.accidental, "camera.metering.unknown")
                     category(.raw, "camera.aperture")
                     category(.livePhotos, "livephoto")
-                    tile("Burst photos", icon: "square.stack", detail: Text("\(model.count(.bursts)) items")) { burstPicker = true }
+                    tile("Burst photos", icon: "square.stack", detail: Text("\(model.count(.bursts)) items")) { groupReview = .bursts }
+                    tile("Swipe burst photos", icon: "rectangle.stack", detail: Text("All burst photos")) { burstPicker = true }
                     category(.closedEyes, "eye.slash")
                     category(.similarVideos, "film.stack")
                     category(.duplicateVideos, "rectangle.on.rectangle")
@@ -289,7 +292,11 @@ struct ContentView: View {
     }
     private func category(_ filter: MediaFilter, _ icon: String) -> some View {
         let smart = filter.requiresScan
-        return tile(filter.title, icon: icon, detail: smart && !model.scanFinished ? Text("Tap to scan") : Text("\(model.count(filter)) items")) { open(filter) }
+        return tile(filter.title, icon: icon, detail: smart && !model.scanFinished ? Text("Tap to scan") : Text("\(model.count(filter)) items")) {
+            if [.similar, .verifiedPhotos, .verifiedVideos].contains(filter) {
+                if !model.scanFinished { model.startScan() }; groupReview = filter
+            } else { open(filter) }
+        }
     }
     private func tile(_ title: LocalizedStringKey, icon: String, detail: Text, action: @escaping () -> Void) -> some View {
         Button(action: action) {

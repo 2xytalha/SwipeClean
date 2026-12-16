@@ -13,10 +13,14 @@
 - [x] Penalize suspected closed eyes in best-shot ranking.
 - [x] More frequent scan progress, distinct photo/video/verification stages; cancellation propagated to worker and active hash request.
 - [x] Invalidate stale results when media revisions or permissions change; do not claim empty results before a completed scan.
-- [ ] Validate all of the above with a build and a real-device fixture library.
-- [ ] Improve far-apart similarity search beyond bounded indexes and same-aspect edited-copy detection; calibrated thresholds, diverse face and exposure samples.
-- [ ] Review group-level keep/delete UX, favorites, and storage estimates vs actual bytes.
-- [ ] Expand RAW management and burst group review; confirm Live Photo still output behavior and orientation/metadata.
+- [x] Initial repair A build 49770648692 succeeded.
+- [ ] Validate all of the above with a real-device fixture library.
+- [x] Added sparse long-range anchors and conservative same-aspect edit suggestions; still bounded and heuristic.
+- [ ] Calibrate thresholds against diverse face, exposure and edited-copy samples; measure large-library performance.
+- [x] Group review for similar photos, verified duplicate photos/videos and burst sets; protect favorites and require one unmarked member when marking from a group. Exact resource size shown for verified copies.
+- [ ] Verify group marking, subsequent general swipe/delete behavior and storage accounting on device.
+- [x] RAW actions available without prior scan, metadata and actual exported size, rendered JPEG/HEIC copy and explicit saving; burst group review.
+- [ ] Verify RAW/ProRAW rendering, Live Photo still output orientation/metadata, and group UX on real device.
 
 ## Repair B — media tools and personal intelligence
 - [ ] More precise video target-size bitrate control, validate full output duration/audio/orientation; never truncate merely to hit the target.

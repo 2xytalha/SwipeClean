@@ -47,6 +47,7 @@ struct SmartResults {
     var verifiedPhotos = Set<String>()
     var verifiedVideos = Set<String>()
     var verifiedGroups: [String: String] = [:]
+    var verifiedBytes: [String: Int64] = [:]
     var verifiedResourceCount = 0
     var verificationUnavailable = 0
     var videoScanned = 0
@@ -67,8 +68,9 @@ enum SmartScanner {
         var results = SmartResults()
         var thumbnailMatches: [String: String] = [:]
         var buckets: [Int: [(String, UInt64)]] = [:]
-        var recent: [(id: String, print: VNFeaturePrintObservation, ratio: Double)] = []
-        var fingerprints: [Int: [(id: String, print: VNFeaturePrintObservation, ratio: Double)]] = [:]
+        var recent: [(id: String, print: VNFeaturePrintObservation, ratio: Double, hash: UInt64, key: String)] = []
+        var fingerprints: [Int: [(id: String, print: VNFeaturePrintObservation, ratio: Double, hash: UInt64, key: String)]] = [:]
+        var longRange: [(id: String, print: VNFeaturePrintObservation, ratio: Double, hash: UInt64, key: String)] = []
         var scores: [String: Double] = [:]
         var parent: [String: String] = [:]
         func root(_ id: String) -> String {
@@ -141,6 +143,7 @@ enum SmartScanner {
                         let bucket = (band << 16) | Int((hash >> (band * 16)) & 0xffff)
                         candidates.append(contentsOf: fingerprints[bucket] ?? [])
                     }
+                    candidates.append(contentsOf: longRange.filter { (hash ^ $0.hash).nonzeroBitCount <= 16 })
                     var seen = Set<String>()
                     for item in candidates where seen.insert(item.id).inserted {
                         var distance: Float = 0
@@ -149,20 +152,23 @@ enum SmartScanner {
                             // Conservative initial threshold; suggestions only. Tune on real-device samples.
                             if distance < 0.20 {
                                 link(id, item.id)
-                                if abs(log(max(0.01, ratio) / max(0.01, item.ratio))) > 0.13 {
+                                if abs(log(max(0.01, ratio) / max(0.01, item.ratio))) > 0.13 || (distance < 0.10 && key != item.key && (hash ^ item.hash).nonzeroBitCount <= 8) {
                                     results.editedSimilar.insert(id)
                                     results.editedSimilar.insert(item.id)
                                 }
                             }
                         } catch { continue }
                     }
-                    recent.append((id, observation, ratio))
+                    recent.append((id, observation, ratio, hash, key))
                     if recent.count > 48 { recent.removeFirst() }
+                    // Retain a sparse, deterministic set of anchors across the entire library.
+                    let stride = max(1, (assets.count + 255) / 256)
+                    if index % stride == 0 && longRange.count < 256 { longRange.append((id, observation, ratio, hash, key)) }
                     // Bound retained feature prints globally by clearing the auxiliary index after 512 images.
                     if index % 512 == 0 { fingerprints.removeAll(keepingCapacity: true) }
                     for band in 0..<4 {
                         let bucket = (band << 16) | Int((hash >> (band * 16)) & 0xffff)
-                        fingerprints[bucket, default: []].append((id, observation, ratio))
+                        fingerprints[bucket, default: []].append((id, observation, ratio, hash, key))
                         if fingerprints[bucket, default: []].count > 8 { fingerprints[bucket]?.removeFirst() }
                     }
                 }
