@@ -87,7 +87,7 @@ struct ContentView: View {
         }) {
             MediaFilterSheet(model: model, selected: { value in filterSelection = value; showFilters = false })
         }
-        .confirmationDialog("Keep reviewing while scanning?", isPresented: $showScanChoice, titleVisibility: .visible) {
+        .alert("Keep reviewing while scanning?", isPresented: $showScanChoice) {
             Button("Swipe all media") { open(.all) }
             Button(LocalizedStringKey(scanChoiceTarget == nil ? "Watch scan" : "Wait for this category")) { continueScanChoice() }
             Button("Cancel", role: .cancel) {}
@@ -202,9 +202,11 @@ struct ContentView: View {
         swipeMode = false; tab = 1
         if model.authorized && !model.scanFinished && model.scanProgress == nil && !model.scanCancelled { requestAnalysis() }
     }
-    private func requestAnalysis(target: MediaFilter? = nil, group: Bool = false, force: Bool = false, month: String? = nil) {
+    private func requestAnalysis(target: MediaFilter? = nil, group: Bool = false, force: Bool = false, month: String? = nil, depth: ScanDepth = .quick) {
         guard model.authorized else { return }
-        if force || (!model.scanFinished && model.scanProgress == nil) { model.startScan() }
+        if force || (!model.scanFinished && model.scanProgress == nil) || (target?.requiresDetailedScan == true && model.completedDepth != .detailed && model.scanProgress == nil) {
+            model.startScan(depth: target?.requiresDetailedScan == true ? .detailed : depth)
+        }
         if model.scanProgress != nil {
             scanChoiceTarget = target; scanChoiceGroup = group; scanChoiceMonth = month; showScanChoice = true
         } else if let target {
@@ -218,7 +220,7 @@ struct ContentView: View {
     }
     private func chooseFilter(_ filter: MediaFilter, group: Bool, month: String? = nil) {
         if filter == .personal { return }
-        if filter.requiresScan && !model.scanFinished { requestAnalysis(target: filter, group: group, month: month) }
+        if !model.resultsReady(filter) { requestAnalysis(target: filter, group: group, month: month) }
         else if group { groupReview = filter }
         else { open(filter, month: month) }
     }
@@ -303,17 +305,17 @@ struct ContentView: View {
                             dashboard
                             if let asset = model.remaining.first {
                                 SwipeDeck(asset: asset, model: model).id(asset.localIdentifier)
-                            } else if model.scanProgress != nil && model.filter.requiresScan {
+                            } else if model.scanProgress != nil && !model.resultsReady(model.filter) {
                                 Spacer()
                                 ProgressView(value: model.scanProgress ?? 0)
                                 scanStatus
                                 Button("Swipe all media") { open(.all) }.buttonStyle(.borderedProminent)
                                 Button("Cancel scan", role: .cancel) { model.cancelScan() }.disabled(model.scanCancelled)
                                 Spacer()
-                            } else if model.filter.requiresScan && !model.scanFinished {
+                            } else if !model.resultsReady(model.filter) {
                                 Spacer()
                                 ContentUnavailableView("Scan required", systemImage: "sparkles", description: Text("Start a new scan to refresh results."))
-                                Button("Scan again") { requestAnalysis(target: model.filter, force: true, month: model.month) }.buttonStyle(.borderedProminent)
+                                Button(model.filter.requiresDetailedScan ? LocalizedStringKey("Run detailed scan") : LocalizedStringKey("Scan again")) { requestAnalysis(target: model.filter, force: true, month: model.month) }.buttonStyle(.borderedProminent)
                                 Spacer()
                             } else {
                                 Spacer()
@@ -354,10 +356,14 @@ struct ContentView: View {
                 HStack {
                     Text("Smart cleaning").font(.title2.bold())
                     Spacer()
-                    Button { requestAnalysis(force: true) } label: { Image(systemName: "arrow.clockwise") }.disabled(model.scanProgress != nil)
+                    Menu {
+                        Button { requestAnalysis(force: true, depth: .quick) } label: { Label("Quick scan", systemImage: "bolt.fill") }
+                        Button { requestAnalysis(force: true, depth: .detailed) } label: { Label("Detailed scan", systemImage: "sparkles") }
+                    } label: { Image(systemName: "arrow.clockwise") }.disabled(model.scanProgress != nil)
                         .accessibilityLabel("Scan again")
                 }
                 if let progress = model.scanProgress {
+                    Text(LocalizedStringKey(model.activeDepth == .quick ? "Quick scan" : "Detailed scan")).font(.headline)
                     ProgressView(value: progress)
                     scanStatus
                     HStack {
@@ -365,13 +371,20 @@ struct ContentView: View {
                         Button("Cancel scan", role: .cancel) { model.cancelScan() }.disabled(model.scanCancelled)
                     }
                 } else if model.scanFinished {
+                    Label(LocalizedStringKey(model.completedDepth == .detailed ? "Detailed scan complete" : "Quick scan complete"), systemImage: "checkmark.circle.fill").font(.subheadline.weight(.semibold)).foregroundStyle(DustletBrand.indigo)
+                    if model.completedDepth != .detailed {
+                        Text("Quick scan checks small local previews and likely copies. Detailed scan is needed for face and edited-copy analysis.").font(.caption).foregroundStyle(.secondary)
+                        Button("Run detailed scan") { requestAnalysis(force: true, depth: .detailed) }.buttonStyle(.bordered)
+                    }
                     Text("Analyzed \(model.scanResults.scanned) photos; \(model.scanResults.unavailable) unavailable").font(.caption).foregroundStyle(.secondary)
                     Text("Analyzed \(model.scanResults.videoScanned) videos; \(model.scanResults.videoUnavailable) unavailable").font(.caption).foregroundStyle(.secondary)
+                    if model.scanResults.videoNotSampled > 0 { Text("\(model.scanResults.videoNotSampled) videos skipped by candidate filtering").font(.caption).foregroundStyle(.secondary) }
                     Text("Verified \(model.scanResults.verifiedResourceCount) resources; \(model.scanResults.verificationUnavailable) unavailable").font(.caption).foregroundStyle(.secondary)
                     if let date = model.lastScanDate { Text(date, format: .dateTime.day().month().hour().minute()).font(.caption).foregroundStyle(.secondary) }
                     if model.scanNeedsRefresh { Label("Library changed. Unaffected results are kept; scan again to update.", systemImage: "arrow.clockwise.circle").font(.caption).foregroundStyle(.secondary) }
                 } else {
-                    Button { requestAnalysis(force: true) } label: { Label("Scan entire library", systemImage: "sparkles").frame(maxWidth: .infinity) }.buttonStyle(.borderedProminent)
+                    Button { requestAnalysis(force: true, depth: .quick) } label: { Label("Quick scan", systemImage: "bolt.fill").frame(maxWidth: .infinity) }.buttonStyle(.borderedProminent)
+                    Button("Detailed scan") { requestAnalysis(force: true, depth: .detailed) }.buttonStyle(.bordered)
                 }
                 LazyVGrid(columns: columns, spacing: 12) {
                     category(.similar, "photo.stack")
@@ -408,6 +421,7 @@ struct ContentView: View {
                     tile("Albums", icon: "folder", detail: Text(model.albums.count.formatted())) { chooseAlbum = true }
                 }
                 Text("Visual matches are suggestions. Verified duplicates use matching original file bytes. Cloud-only or edited media may be skipped.").font(.caption).foregroundStyle(.secondary)
+                Label("Scans never download from iCloud.", systemImage: "icloud.slash").font(.caption).foregroundStyle(.secondary)
                 Button { open(.all) } label: { Label("Review entire library", systemImage: "rectangle.stack").frame(maxWidth: .infinity).padding(10) }
                     .buttonStyle(.borderedProminent)
                 reviewButton
@@ -429,7 +443,7 @@ struct ContentView: View {
     }
     private func category(_ filter: MediaFilter, _ icon: String) -> some View {
         let smart = filter.requiresScan
-        return tile(filter.title, icon: icon, detail: smart && !model.scanFinished ? Text("Tap to scan") : Text("\(model.count(filter)) items")) {
+        return tile(filter.title, icon: icon, detail: smart && !model.resultsReady(filter) ? Text(LocalizedStringKey(filter.requiresDetailedScan ? "Detailed scan needed" : "Tap to scan")) : Text("\(model.count(filter)) items")) {
             chooseFilter(filter, group: [.similar, .verifiedPhotos, .verifiedVideos].contains(filter))
         }
     }

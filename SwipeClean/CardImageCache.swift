@@ -4,15 +4,15 @@ import UIKit
 @MainActor
 final class CardImageCache {
     static let shared = CardImageCache()
-    static let target = CGSize(width: 1080, height: 1440)
+    static let target = CGSize(width: 864, height: 1152)
     let manager = PHCachingImageManager()
     private var cached: [PHAsset] = []
 
-    static func options() -> PHImageRequestOptions {
+    static func options(allowNetwork: Bool = false) -> PHImageRequestOptions {
         let options = PHImageRequestOptions()
         options.deliveryMode = .opportunistic
         options.resizeMode = .fast
-        options.isNetworkAccessAllowed = true
+        options.isNetworkAccessAllowed = allowNetwork
         return options
     }
 

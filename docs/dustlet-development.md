@@ -45,3 +45,6 @@ Face ID, share extension, performance, accessibility, all 12 locales, final QA, 
 
 ## v0.5.7 user feedback repair
 Shared, non-restarting scan across categories, concurrent all-media review, local revision-checked scan cache, categorized filter sheet, native folder selection and auto scan, home wordmark fix, Turkish copy terminology. English/Turkish, unsigned build 13. No Phase 4 yet. iOS background suspension and folder-provider behavior require device testing.
+
+## v0.5.8
+Centered scan prompt, quick/detailed scan depth, no automatic cloud prefetch/playback, v2 result cache, candidate-only exact verification in quick mode, direct UIKit folder picker and immediate scope lease, read-only selected-file fallback, open-in-place setting. Unsigned build 14, English/Turkish. Real-device performance and folder access not yet verified.

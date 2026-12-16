@@ -35,7 +35,7 @@ struct AssetPreview: View {
                         Image(systemName: "icloud.slash")
                         Text("Preview unavailable").font(.caption)
                         if !thumbnail {
-                            Button("Retry") { load(size: geometry.size) }
+                            Button("Load from iCloud") { load(size: geometry.size, allowNetwork: true) }
                         }
                     }.foregroundStyle(.white)
                 } else {
@@ -46,7 +46,7 @@ struct AssetPreview: View {
                         Image(systemName: "play.circle.fill").font(.title2).foregroundStyle(.white)
                     } else {
                         Button {
-                            play()
+                            play(allowNetwork: true)
                         } label: {
                             Image(systemName: "play.fill").font(.title2)
                                 .padding(18).background(.ultraThinMaterial, in: Circle())
@@ -65,14 +65,14 @@ struct AssetPreview: View {
             .onChange(of: scenePhase) { _, phase in if phase != .active { player?.pause() } }
         }
     }
-    private func load(size: CGSize) {
+    private func load(size: CGSize, allowNetwork: Bool = false) {
         cancel()
         let token = generation
         failed = false
         videoFailed = false
         image = nil
         onReady(false)
-        let options = CardImageCache.options()
+        let options = CardImageCache.options(allowNetwork: allowNetwork)
         let scale = thumbnail ? 2.0 : 3.0
         let target = cardMode ? CardImageCache.target : CGSize(width: min(2048, max(120, size.width * scale)), height: min(2048, max(120, size.height * scale)))
         imageRequest = (cardMode ? CardImageCache.shared.manager : PHImageManager.default()).requestImage(for: asset, targetSize: target,
@@ -82,18 +82,18 @@ struct AssetPreview: View {
                 if let result {
                     image = result
                     if (info?[PHImageResultIsDegradedKey] as? Bool) != true { onReady(true) }
-                    if autoplay && asset.mediaType == .video && !playing && videoRequest == nil && !videoFailed { play() }
+                    if autoplay && asset.mediaType == .video && !playing && videoRequest == nil && !videoFailed { play(allowNetwork: false) }
                 } else if (info?[PHImageResultIsDegradedKey] as? Bool) != true {
                     failed = true
                 }
             }
         }
     }
-    private func play() {
+    private func play(allowNetwork: Bool = false) {
         videoFailed = false
         let token = generation
         let options = PHVideoRequestOptions()
-        options.isNetworkAccessAllowed = true
+        options.isNetworkAccessAllowed = allowNetwork
         videoRequest = PHImageManager.default().requestPlayerItem(forVideo: asset, options: options) { item, _ in
             DispatchQueue.main.async {
                 guard generation == token else { return }

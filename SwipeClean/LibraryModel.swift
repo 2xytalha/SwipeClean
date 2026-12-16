@@ -31,6 +31,7 @@ enum MediaFilter: String, CaseIterable, Identifiable {
         case .large: "Large files"
         }
     }
+    var requiresDetailedScan: Bool { self == .closedEyes || self == .editedSimilar }
     var requiresScan: Bool {
         switch self {
         case .similar, .duplicates, .blurry, .dark, .overexposed, .bestShots, .editedSimilar, .accidental, .raw, .closedEyes, .similarVideos, .duplicateVideos, .verifiedPhotos, .verifiedVideos: true
@@ -89,6 +90,8 @@ final class LibraryModel: ObservableObject {
     @Published private(set) var scanResults = SmartResults()
     @Published private(set) var scanProgress: Double? = nil
     @Published private(set) var scanFinished = false
+    @Published private(set) var completedDepth: ScanDepth?
+    @Published private(set) var activeDepth: ScanDepth = .quick
     @Published private(set) var scanNeedsRefresh = false
     private var categoryCounts: [MediaFilter: Int] = [:]
     @Published private(set) var lastScanDate: Date?
@@ -233,26 +236,28 @@ final class LibraryModel: ObservableObject {
     }
     private struct ScanCache: Codable {
         let version: Int
+        let depth: ScanDepth
         let date: Date
         let revisions: [String: AssetRevision]
         let results: SmartResults
     }
     private static var scanCacheURL: URL {
         FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
-            .appendingPathComponent("DustletScan", isDirectory: true).appendingPathComponent("results-v1.json")
+            .appendingPathComponent("DustletScan", isDirectory: true).appendingPathComponent("results-v2.json")
     }
     private func restoreScanCache() {
         guard authorized else { return }
         guard let data = try? Data(contentsOf: Self.scanCacheURL),
-              let cached = try? JSONDecoder().decode(ScanCache.self, from: data), cached.version == 1 else { return }
+              let cached = try? JSONDecoder().decode(ScanCache.self, from: data), cached.version == 2 else { return }
+        completedDepth = cached.depth
         scanResults = cached.results
         scannedRevisions = cached.revisions
         lastScanDate = cached.date
         scanFinished = true
     }
     private func saveScanCache() {
-        guard scanFinished, let date = lastScanDate else { return }
-        let cache = ScanCache(version: 1, date: date, revisions: scannedRevisions, results: scanResults)
+        guard scanFinished, let depth = completedDepth, let date = lastScanDate else { return }
+        let cache = ScanCache(version: 2, depth: depth, date: date, revisions: scannedRevisions, results: scanResults)
         let url = Self.scanCacheURL
         saveQueue.async {
             do {
@@ -266,7 +271,10 @@ final class LibraryModel: ObservableObject {
     }
     private func discardScanCache() {
         let url = Self.scanCacheURL
-        saveQueue.async { try? FileManager.default.removeItem(at: url) }
+        saveQueue.async {
+            try? FileManager.default.removeItem(at: url)
+            try? FileManager.default.removeItem(at: url.deletingLastPathComponent().appendingPathComponent("results-v1.json"))
+        }
     }
     func cancelScan() {
         guard let task = scanTask else { return }
@@ -277,8 +285,12 @@ final class LibraryModel: ObservableObject {
         guard !scanFinished, scanTask == nil, !scanCancelled else { return }
         startScan()
     }
-    func startScan() {
+    func resultsReady(_ category: MediaFilter) -> Bool {
+        !category.requiresScan || (scanFinished && (!category.requiresDetailedScan || completedDepth == .detailed))
+    }
+    func startScan(depth: ScanDepth = .quick) {
         guard authorized, scanTask == nil else { return }
+        activeDepth = depth
         scanProgress = 0
         // Preserve valid previous results until a new scan completes.
         scanCancelled = false
@@ -289,17 +301,17 @@ final class LibraryModel: ObservableObject {
         let videos = snapshot.filter { $0.mediaType == .video }
         scanTask = Task {
             let worker = Task.detached(priority: .utility) {
-                let photos = await SmartScanner.analyze(images) { progress in
+                let photos = await SmartScanner.analyze(images, depth: depth) { progress in
                     await MainActor.run { if !self.scanCancelled { self.scanProgress = progress * 0.45 } }
                 }
                 if Task.isCancelled { return photos }
                 await MainActor.run { self.scanStage = .videos }
-                let videoResults = await VideoSimilarity.scan(videos, into: photos) { progress in
+                let videoResults = await VideoSimilarity.scan(videos, into: photos, depth: depth) { progress in
                     await MainActor.run { if !self.scanCancelled { self.scanProgress = 0.45 + progress * 0.30 } }
                 }
                 if Task.isCancelled { return videoResults }
                 await MainActor.run { self.scanStage = .verifying }
-                return await ExactMediaVerifier.verify(snapshot, into: videoResults) { progress in
+                return await ExactMediaVerifier.verify(snapshot, into: videoResults, depth: depth) { progress in
                     await MainActor.run { if !self.scanCancelled { self.scanProgress = 0.75 + progress * 0.25 } }
                 }
             }
@@ -312,6 +324,7 @@ final class LibraryModel: ObservableObject {
                 scannedRevisions = revision.filter { unchanged.contains($0.key) }
                 scanNeedsRefresh = current != scannedRevisions
                 scanFinished = true
+                completedDepth = depth
                 lastScanDate = Date()
                 reconcileScannedGroups()
                 refreshCategoryCounts()
@@ -463,7 +476,7 @@ final class LibraryModel: ObservableObject {
         guard authorized else {
             cancelScan()
             assets = []; assetByID = [:]; monthByID = [:]; months = []; albums = []
-            scanFinished = false; scanNeedsRefresh = false; lastScanDate = nil; scannedRevisions = [:]; scanResults = SmartResults()
+            scanFinished = false; completedDepth = nil; scanNeedsRefresh = false; lastScanDate = nil; scannedRevisions = [:]; scanResults = SmartResults()
             discardScanCache()
             categoryCounts = [:]
             rebuildQueue(); rebuildPending(); return
@@ -510,7 +523,8 @@ final class LibraryModel: ObservableObject {
             } else { self.albumID = nil }
         }
         revalidateReview()
-        refreshCategoryCounts()
+        if scanFinished && changed { reconcileScannedGroups() }
+        if changed || categoryCounts.isEmpty { refreshCategoryCounts() }
         rebuildQueue()
         rebuildPending()
     }

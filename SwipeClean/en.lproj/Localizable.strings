@@ -560,3 +560,18 @@
 "Open a folder in Files, then tap Open or Select. Some provider locations do not support folder access." = "Open a folder in Files, then tap Open or Select. Some provider locations do not support folder access.";
 
 "Finish or cancel the scan before deleting marked media." = "Finish or cancel the scan before deleting marked media.";
+
+"Quick scan" = "Quick scan";
+"Detailed scan" = "Detailed scan";
+"Quick scan complete" = "Quick scan complete";
+"Detailed scan complete" = "Detailed scan complete";
+"Detailed scan needed" = "Detailed scan needed";
+"Run detailed scan" = "Run detailed scan";
+"Quick scan checks small local previews and likely copies. Detailed scan is needed for face and edited-copy analysis." = "Quick scan checks small local previews and likely copies. Detailed scan is needed for face and edited-copy analysis.";
+"Scans never download from iCloud." = "Scans never download from iCloud.";
+"%lld videos skipped by candidate filtering" = "%lld videos skipped by candidate filtering";
+"Load from iCloud" = "Load from iCloud";
+"Choose individual files" = "Choose individual files";
+"%lld selected files" = "%lld selected files";
+"Individual file mode is read-only. It checks selected files without deleting originals. A provider may download a file when it is opened." = "Individual file mode is read-only. It checks selected files without deleting originals. A provider may download a file when it is opened.";
+"All files" = "All files";

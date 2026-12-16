@@ -67,3 +67,11 @@
 - [x] Native folder document picker, explicit folder read/scope validation, automatic scan after selection. Device/provider test pending.
 - [x] Remove duplicate home title; indigo wordmark dot. Replace uncommon Turkish duplicate terminology with kopya/birebir aynı.
 - [ ] Verify on physical device: category switching, favorite changes, restart/cache, concurrent swipe, folder picker On My iPhone/iCloud Drive and third-party providers, all filters, home/wordmark and Turkish terminology. Build pending.
+
+## v0.5.8 — Large gallery and folder feedback
+- [x] Centered native alert instead of action sheet for continuing swipe during scan.
+- [x] Default quick scan uses 192px previews, perceptual hash and lightweight quality heuristics, skips per-image Vision and eye landmarks, filters video candidates by duration and hashes only suspected duplicate resources. Detailed scan retains previous 384px Vision and broader verification; closed eyes and edited-copy categories explicitly require it. Both disallow PhotoKit network access. Cache version bumped to record scan depth.
+- [x] Disable network for automatic thumbnail preheating and playback. Explicit iCloud load/play actions remain available. Optimize hash string conversion and avoid repeated category counts on unchanged reloads.
+- [x] Present native document picker directly from UIKit, retain selected security scope inside delegate, add open-in-place Info.plist setting. Add read-only individual file selection fallback (up to 500 items); no deletion/audio editing in fallback mode.
+- [ ] Benchmark 20,000-item library on device; measure time, memory, unavailable local previews, candidate recall. No speed multiplier claimed.
+- [ ] Confirm folder selection callback and access on user's signed IPA, On My iPhone/iCloud Drive/provider folders. If still blocked collect provider, signer, exact UI and error. Do not bypass sandbox.

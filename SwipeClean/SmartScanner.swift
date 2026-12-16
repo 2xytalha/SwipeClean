@@ -31,7 +31,12 @@ enum MediaSizing {
         return value.formatted(.number.locale(locale).precision(.fractionLength(0...2))) + " " + units[index]
     }
 }
+enum ScanDepth: String, Codable {
+    case quick, detailed
+    var isDetailed: Bool { self == .detailed }
+}
 struct SmartResults: Codable {
+    var videoNotSampled = 0
     var similar = Set<String>()
     var duplicates = Set<String>()
     var blurry = Set<String>()
@@ -89,8 +94,9 @@ struct SmartResults: Codable {
 }
 enum SmartScanner {
     // Bounded local thumbnail scan; no network downloads and no original media changes.
-    static func analyze(_ assets: [PHAsset], progress: @escaping (Double) async -> Void) async -> SmartResults {
+    static func analyze(_ assets: [PHAsset], depth: ScanDepth, progress: @escaping (Double) async -> Void) async -> SmartResults {
         let manager = PHImageManager.default()
+        let edge: CGFloat = depth.isDetailed ? 384 : 192
         let options = PHImageRequestOptions()
         options.isSynchronous = true
         options.isNetworkAccessAllowed = false
@@ -128,7 +134,7 @@ enum SmartScanner {
             }
             let sample: (UInt64, String, Double, Double, Double, VNFeaturePrintObservation?, Bool)? = autoreleasepool {
                 var image: UIImage?
-                manager.requestImage(for: asset, targetSize: CGSize(width: 384, height: 384), contentMode: .aspectFit, options: options) { value, _ in image = value }
+                manager.requestImage(for: asset, targetSize: CGSize(width: edge, height: edge), contentMode: .aspectFit, options: options) { value, _ in image = value }
                 guard let cg = image?.cgImage else { return nil }
                 let w = 64, h = 64
                 var bytes = [UInt8](repeating: 0, count: w*h)
@@ -149,14 +155,18 @@ enum SmartScanner {
                     let lap = Double(Int(bytes[i-1])+Int(bytes[i+1])+Int(bytes[i-w])+Int(bytes[i+w])-4*Int(bytes[i]))
                     sum += lap; sq += lap*lap; n += 1
                 }}
-                let fingerprint = SHA256.hash(data: Data(bytes)).map { String(format: "%02x", $0) }.joined()
+                let fingerprint = Data(SHA256.hash(data: Data(bytes))).base64EncodedString()
                 let darkFraction = Double(bytes.filter { $0 < 32 }.count) / Double(bytes.count)
                 let brightFraction = Double(bytes.filter { $0 > 242 }.count) / Double(bytes.count)
-                let request = VNGenerateImageFeaturePrintRequest()
-                let handler = VNImageRequestHandler(cgImage: cg, options: [:])
-                let observation: VNFeaturePrintObservation?
-                do { try handler.perform([request]); observation = request.results?.first } catch { observation = nil }
-                return (hash, "\(asset.pixelWidth)x\(asset.pixelHeight):"+fingerprint, sq/n - pow(sum/n,2), darkFraction, brightFraction, observation, EyeAssessment.possiblyClosed(cg))
+                var observation: VNFeaturePrintObservation?
+                var eyes = false
+                if depth.isDetailed {
+                    let request = VNGenerateImageFeaturePrintRequest()
+                    let handler = VNImageRequestHandler(cgImage: cg, options: [:])
+                    do { try handler.perform([request]); observation = request.results?.first } catch { observation = nil }
+                    if !asset.mediaSubtypes.contains(.photoScreenshot) { eyes = EyeAssessment.possiblyClosed(cg) }
+                }
+                return (hash, "\(asset.pixelWidth)x\(asset.pixelHeight):"+fingerprint, sq/n - pow(sum/n,2), darkFraction, brightFraction, observation, eyes)
             }
             if let (hash, key, sharpness, darkFraction, brightFraction, observation, closedEyes) = sample {
                 results.scanned += 1
@@ -218,7 +228,7 @@ enum SmartScanner {
                     buckets[bucket] = Array(candidates.suffix(31)) + [(id, hash)]
                 }
             } else { results.unavailable += 1 }
-            if index % 10 == 0 { await progress(Double(index + 1) / Double(max(1,assets.count))) }
+            if index % 64 == 0 { await progress(Double(index + 1) / Double(max(1,assets.count))); await Task.yield() }
         }
         var groups: [String: [String]] = [:]
         for id in results.similar { let group = root(id); groups[group, default: []].append(id); results.groupByID[id] = group }
@@ -272,13 +282,22 @@ enum VideoSimilarity {
         let duration: Double
         let frames: [UInt64]
     }
-    static func scan(_ videos: [PHAsset], into initial: SmartResults, progress: @escaping (Double) async -> Void) async -> SmartResults {
+    static func scan(_ videos: [PHAsset], into initial: SmartResults, depth: ScanDepth, progress: @escaping (Double) async -> Void) async -> SmartResults {
         var result = initial
         // Limit candidate comparisons by duration and bounded windows; no iCloud downloads.
         var buckets: [Int: [Sample]] = [:]
+        let counts = Dictionary(grouping: videos.filter { $0.duration.isFinite && $0.duration >= 0.5 }, by: { Int((log($0.duration) * 12).rounded(.down)) }).mapValues(\.count)
         for (index, video) in videos.enumerated() {
             if Task.isCancelled { break }
-            if video.duration >= 0.5, let hashes = await sample(video), hashes.count == 3 {
+            if !depth.isDetailed, video.duration.isFinite, video.duration >= 0.5 {
+                let bucket = Int((log(video.duration) * 12).rounded(.down))
+                if (bucket - 1...bucket + 1).reduce(0, { $0 + (counts[$1] ?? 0) }) <= 1 {
+                    result.videoNotSampled += 1
+                    if index % 32 == 0 { await progress(Double(index + 1) / Double(max(1, videos.count))) }
+                    continue
+                }
+            }
+            if video.duration.isFinite, video.duration >= 0.5, let hashes = await sample(video), hashes.count == 3 {
                 result.videoScanned += 1
                 let item = Sample(id: video.localIdentifier, duration: video.duration, frames: hashes)
                 let bucket = Int((log(max(0.5, video.duration)) * 12).rounded(.down))
@@ -318,6 +337,7 @@ enum VideoSimilarity {
         generator.requestedTimeToleranceAfter = CMTime(seconds: 0.12, preferredTimescale: 600)
         var hashes: [UInt64] = []
         for fraction in [0.15, 0.5, 0.85] {
+            if Task.isCancelled { return nil }
             do {
                 let frame = try await generator.image(at: CMTime(seconds: video.duration * fraction, preferredTimescale: 600)).image
                 guard let hash = hash(frame) else { return nil }

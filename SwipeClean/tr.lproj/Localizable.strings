@@ -560,3 +560,18 @@
 "Open a folder in Files, then tap Open or Select. Some provider locations do not support folder access." = "Dosyalar'da bir klasörü aç, ardından Aç veya Seç'e dokun. Bazı dosya sağlayıcıları klasör erişimini desteklemez.";
 
 "Finish or cancel the scan before deleting marked media." = "İşaretlenen medyayı silmeden önce taramayı tamamla veya iptal et.";
+
+"Quick scan" = "Hızlı tarama";
+"Detailed scan" = "Ayrıntılı tarama";
+"Quick scan complete" = "Hızlı tarama tamamlandı";
+"Detailed scan complete" = "Ayrıntılı tarama tamamlandı";
+"Detailed scan needed" = "Ayrıntılı tarama gerekli";
+"Run detailed scan" = "Ayrıntılı taramayı başlat";
+"Quick scan checks small local previews and likely copies. Detailed scan is needed for face and edited-copy analysis." = "Hızlı tarama küçük yerel önizlemeleri ve olası kopyaları inceler. Yüz ve düzenlenmiş kopya analizi için ayrıntılı tarama gerekir.";
+"Scans never download from iCloud." = "Tarama sırasında iCloud'dan otomatik indirme yapılmaz.";
+"%lld videos skipped by candidate filtering" = "%lld video aday filtresiyle atlandı";
+"Load from iCloud" = "iCloud'dan yükle";
+"Choose individual files" = "Dosyaları tek tek seç";
+"%lld selected files" = "%lld seçili dosya";
+"Individual file mode is read-only. It checks selected files without deleting originals. A provider may download a file when it is opened." = "Tekil dosya modu salt okunurdur. Seçili dosyaları orijinallerini silmeden inceler. Dosya sağlayıcısı açılan dosyayı indirebilir.";
+"All files" = "Tüm dosyalar";

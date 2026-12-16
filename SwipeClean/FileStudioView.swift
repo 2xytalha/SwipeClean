@@ -114,6 +114,31 @@ private enum FolderScanner {
         await progress(1)
         return result
     }
+    static func scanSelected(_ files: [PickedURL], progress: @escaping (Double) async -> Void) async -> FileScan {
+        var result = FileScan()
+        var seen = Set<URL>()
+        for file in files {
+            if Task.isCancelled { return result }
+            guard seen.insert(file.url.standardizedFileURL).inserted else { continue }
+            do { result.entries.append(try entry(file.url)) }
+            catch { result.skipped += 1 }
+        }
+        let candidates = Dictionary(grouping: result.entries.filter { $0.bytes > 0 }, by: \.bytes).values.filter { $0.count > 1 }.flatMap { $0 }
+        var groups: [String: [FileEntry]] = [:]
+        for (index, item) in candidates.enumerated() {
+            if Task.isCancelled { return result }
+            do {
+                let digest = try hash(item.url)
+                guard unchanged(try entry(item.url), item) else { throw FileToolError.changed }
+                groups["\(item.bytes):" + digest, default: []].append(item)
+            } catch { result.skipped += 1 }
+            if index % 8 == 0 { await progress(Double(index + 1) / Double(max(1, candidates.count))) }
+        }
+        result.duplicateGroups = groups.values.filter { $0.count > 1 }.map { $0.sorted { $0.url.path < $1.url.path } }.sorted { ($0.first?.bytes ?? 0) > ($1.first?.bytes ?? 0) }
+        result.entries.sort { $0.bytes > $1.bytes }
+        await progress(1)
+        return result
+    }
     static func remove(_ item: FileEntry, root: URL) throws {
         guard inside(item.url, root: root) else { throw FileToolError.access }
         var coordinationError: NSError?
@@ -174,61 +199,94 @@ private enum FolderScanner {
         } catch { try? FileManager.default.removeItem(at: folder); throw error }
     }
 }
-private final class FolderLease: @unchecked Sendable {
+// Hold the security scope immediately inside the document picker callback.
+private final class PickedURL: @unchecked Sendable {
     let url: URL
-    private let scoped: Bool
-    init(_ url: URL) throws {
-        // A provider may grant a security scope, or return an already accessible local URL.
-        // Do not reject a valid local folder solely because startAccessing returns false.
-        let scoped = url.startAccessingSecurityScopedResource()
-        do {
-            var coordinationError: NSError?
-            var readable = false
-            NSFileCoordinator().coordinate(readingItemAt: url, options: .withoutChanges, error: &coordinationError) { folder in
-                var fresh = folder
-                fresh.removeAllCachedResourceValues()
-                if let values = try? fresh.resourceValues(forKeys: [.isDirectoryKey, .isSymbolicLinkKey, .isReadableKey]) {
-                    readable = values.isDirectory == true && values.isSymbolicLink != true && values.isReadable != false
-                }
-            }
-            if let coordinationError { throw coordinationError }
-            guard readable else { throw FileToolError.access }
-            if !scoped {
-                // For a non-scoped URL, prove the selected folder is actually readable.
-                _ = try FileManager.default.contentsOfDirectory(at: url, includingPropertiesForKeys: nil, options: [.skipsHiddenFiles])
-            }
-            self.url = url; self.scoped = scoped
-        } catch {
-            if scoped { url.stopAccessingSecurityScopedResource() }
-            throw error
-        }
-    }
+    let scoped: Bool
+    init(_ url: URL) { self.url = url; scoped = url.startAccessingSecurityScopedResource() }
     deinit { if scoped { url.stopAccessingSecurityScopedResource() } }
 }
-private struct DustletFolderPicker: UIViewControllerRepresentable {
-    let picked: (URL?) -> Void
-    func makeCoordinator() -> Coordinator { Coordinator(picked: picked) }
-    func makeUIViewController(context: Context) -> UIDocumentPickerViewController {
-        let picker = UIDocumentPickerViewController(forOpeningContentTypes: [.folder], asCopy: false)
-        picker.allowsMultipleSelection = false
-        picker.delegate = context.coordinator
-        return picker
+private final class FolderLease: @unchecked Sendable {
+    private let access: PickedURL
+    var url: URL { access.url }
+    init(_ access: PickedURL) throws {
+        self.access = access
+        var coordinationError: NSError?
+        var readable = false
+        NSFileCoordinator().coordinate(readingItemAt: access.url, options: .withoutChanges, error: &coordinationError) { folder in
+            var fresh = folder
+            fresh.removeAllCachedResourceValues()
+            if let values = try? fresh.resourceValues(forKeys: [.isDirectoryKey, .isSymbolicLinkKey, .isReadableKey]) {
+                readable = values.isDirectory == true && values.isSymbolicLink != true && values.isReadable != false
+            }
+        }
+        if let coordinationError { throw coordinationError }
+        guard readable else { throw FileToolError.access }
+        if !access.scoped {
+            _ = try FileManager.default.contentsOfDirectory(at: access.url, includingPropertiesForKeys: nil, options: [.skipsHiddenFiles])
+        }
     }
-    func updateUIViewController(_ controller: UIDocumentPickerViewController, context: Context) {
-        context.coordinator.picked = picked
+}
+private enum FilePickerKind: Equatable { case folder, files }
+
+// Use a native UIKit presentation rather than embedding Files inside a SwiftUI sheet.
+private struct DustletDocumentPicker: UIViewControllerRepresentable {
+    @Binding var requested: FilePickerKind?
+    let picked: (FilePickerKind, [PickedURL]) -> Void
+    func makeCoordinator() -> Coordinator { Coordinator() }
+    func makeUIViewController(context: Context) -> UIViewController {
+        let controller = UIViewController()
+        controller.view.backgroundColor = .clear
+        return controller
     }
-    final class Coordinator: NSObject, UIDocumentPickerDelegate {
-        var picked: (URL?) -> Void
-        init(picked: @escaping (URL?) -> Void) { self.picked = picked }
-        func documentPicker(_ controller: UIDocumentPickerViewController, didPickDocumentsAt urls: [URL]) { picked(urls.first) }
-        func documentPickerWasCancelled(_ controller: UIDocumentPickerViewController) { picked(nil) }
+    func updateUIViewController(_ controller: UIViewController, context: Context) {
+        let coordinator = context.coordinator
+        coordinator.completed = { kind, urls in
+            requested = nil
+            picked(kind, urls)
+        }
+        guard let kind = requested, !coordinator.presenting else { return }
+        coordinator.presenting = true
+        DispatchQueue.main.async {
+            guard controller.viewIfLoaded?.window != nil else {
+                coordinator.presenting = false
+                coordinator.completed?(kind, [])
+                return
+            }
+            let types: [UTType] = kind == .folder ? [.folder] : [.data, .content]
+            let picker = UIDocumentPickerViewController(forOpeningContentTypes: types)
+            picker.allowsMultipleSelection = kind == .files
+            picker.delegate = coordinator
+            picker.modalPresentationStyle = .formSheet
+            coordinator.kind = kind
+            coordinator.picker = picker
+            controller.present(picker, animated: true)
+            picker.presentationController?.delegate = coordinator
+        }
+    }
+    final class Coordinator: NSObject, UIDocumentPickerDelegate, UIAdaptivePresentationControllerDelegate {
+        var presenting = false
+        var kind: FilePickerKind = .folder
+        var picker: UIDocumentPickerViewController?
+        var completed: ((FilePickerKind, [PickedURL]) -> Void)?
+        func documentPicker(_ controller: UIDocumentPickerViewController, didPickDocumentsAt urls: [URL]) {
+            finish(Array(urls.prefix(kind == .folder ? 1 : 500)).map(PickedURL.init))
+        }
+        func documentPickerWasCancelled(_ controller: UIDocumentPickerViewController) { finish([]) }
+        func presentationControllerDidDismiss(_ presentationController: UIPresentationController) { finish([]) }
+        private func finish(_ urls: [PickedURL]) {
+            guard presenting else { return }
+            presenting = false
+            picker = nil
+            completed?(kind, urls)
+        }
     }
 }
 private enum FileMode: String, CaseIterable, Identifiable {
-    case duplicates, large, audio
+    case all, duplicates, large, audio
     var id: String { rawValue }
     var title: LocalizedStringKey {
-        switch self { case .duplicates: "Duplicate files"; case .large: "Large files"; case .audio: "Audio files" }
+        switch self { case .all: "All files"; case .duplicates: "Duplicate files"; case .large: "Large files"; case .audio: "Audio files" }
     }
 }
 struct FileStudioView: View {
@@ -237,8 +295,9 @@ struct FileStudioView: View {
     private var root: URL? { lease?.url }
     @State private var removing = false
     @State private var cancelled = false
-    @State private var importer = false
-    @State private var pickedFolder: URL?
+    @State private var pickerRequest: FilePickerKind?
+    @State private var individualFiles: [PickedURL] = []
+    private var individualMode: Bool { !individualFiles.isEmpty }
     @State private var choosingFolder = false
     @State private var mode: FileMode = .duplicates
     @State private var scan = FileScan()
@@ -253,6 +312,7 @@ struct FileStudioView: View {
     @State private var audio: FileEntry?
     private var items: [FileEntry] {
         switch mode {
+        case .all: scan.entries
         case .duplicates: scan.duplicateGroups.flatMap { $0 }
         case .large: scan.entries.filter { $0.bytes >= Int64(minimumMB * 1_000_000) }
         case .audio: scan.entries.filter(\.audio)
@@ -270,7 +330,12 @@ struct FileStudioView: View {
                         .listRowInsets(EdgeInsets()).listRowBackground(Color.clear).listRowSeparator(.hidden)
                 }
                 Section {
-                    Button { pickedFolder = nil; importer = true } label: { Label(LocalizedStringKey(root == nil ? "Choose folder" : "Change folder"), systemImage: "folder.badge.plus") }.disabled(busy || choosingFolder)
+                    Button { pickerRequest = .folder } label: { Label(LocalizedStringKey(root == nil ? "Choose folder" : "Change folder"), systemImage: "folder.badge.plus") }.disabled(busy || choosingFolder || pickerRequest != nil)
+                    Button { pickerRequest = .files } label: { Label("Choose individual files", systemImage: "doc.on.doc") }.disabled(busy || choosingFolder || pickerRequest != nil)
+                    if individualMode {
+                        Label("\(individualFiles.count) selected files", systemImage: "checkmark.circle.fill").font(.headline).foregroundStyle(DustletBrand.indigo)
+                        Text("Individual file mode is read-only. It checks selected files without deleting originals. A provider may download a file when it is opened.").font(.caption).foregroundStyle(.secondary)
+                    }
                     if let root { Label(root.lastPathComponent, systemImage: "checkmark.circle.fill").font(.headline).foregroundStyle(DustletBrand.indigo) }
                     if choosingFolder { ProgressView("Opening selected folder…") }
                     Text("Open a folder in Files, then tap Open or Select. Some provider locations do not support folder access.").font(.caption).foregroundStyle(.secondary)
@@ -280,7 +345,7 @@ struct FileStudioView: View {
                         if !removing { Button("Cancel", role: .cancel) { cancelled = true; task?.cancel() }.disabled(cancelled) }
                         else { Text("Removing reviewed files…").font(.caption).foregroundStyle(.secondary) }
                     } else {
-                        Button("Scan folder") { task = Task { await runScan() } }.disabled(root == nil || choosingFolder)
+                        Button("Scan folder") { task = Task { await runScan() } }.disabled((root == nil && !individualMode) || choosingFolder)
                     }
                     if cancelled && !busy { Text("Scan cancelled. Scan again to get fresh results.").font(.caption).foregroundStyle(.secondary) }
                     if scanned {
@@ -313,22 +378,24 @@ struct FileStudioView: View {
                         else { ContentUnavailableView("All caught up!", systemImage: "checkmark.seal") }
                     }
                     Section {
-                        Text(MediaSizing.format(uniqueItems.filter { marked.contains($0.id) }.reduce(0) { $0 + $1.bytes }))
-                        Button("Remove selected files", role: .destructive) { confirm = true }.disabled(marked.isEmpty || busy || choosingFolder)
-                        Text("File deletion may be permanent. Keep at least one copy of important files.").font(.caption).foregroundStyle(.secondary)
+                        if individualMode { Text(MediaSizing.format(uniqueItems.reduce(0) { $0 + $1.bytes })) }
+                        else { Text(MediaSizing.format(uniqueItems.filter { marked.contains($0.id) }.reduce(0) { $0 + $1.bytes })) }
+                        if !individualMode { Button("Remove selected files", role: .destructive) { confirm = true }.disabled(marked.isEmpty || busy || choosingFolder) }
+                        if !individualMode { Text("File deletion may be permanent. Keep at least one copy of important files.").font(.caption).foregroundStyle(.secondary) }
                     }
                 }
             }.navigationTitle("File Studio").toolbar { Button("Done") { dismiss() }.disabled(busy || choosingFolder) }
                 .interactiveDismissDisabled(busy || choosingFolder)
-                .sheet(isPresented: $importer, onDismiss: {
-                    if let folder = pickedFolder {
-                        pickedFolder = nil
-                        choosingFolder = true
-                        Task { await acceptFolder(folder) }
-                    }
-                }) {
-                    DustletFolderPicker { url in pickedFolder = url; importer = false }
-                        .ignoresSafeArea()
+                .background {
+                    DustletDocumentPicker(requested: $pickerRequest) { kind, urls in
+                        guard !urls.isEmpty else { return }
+                        if kind == .folder, let folder = urls.first {
+                            choosingFolder = true
+                            Task { await acceptFolder(folder) }
+                        } else {
+                            lease = nil; individualFiles = urls; mode = .all; scan = FileScan(); scanned = false; marked = []; cancelled = false
+                        }
+                    }.frame(width: 0, height: 0)
                 }
                 .sheet(item: $audio) { item in
                     if let lease { AudioWorkspace(item: item, lease: lease) }
@@ -343,10 +410,11 @@ struct FileStudioView: View {
     private func row(_ item: FileEntry) -> some View {
         HStack {
             Button {
+                guard !individualMode else { return }
                 if marked.contains(item.id) { marked.remove(item.id) } else { marked.insert(item.id) }
             } label: {
                 HStack(alignment: .top) {
-                    Image(systemName: marked.contains(item.id) ? "checkmark.circle.fill" : "circle").foregroundStyle(DustletBrand.indigo)
+                    Image(systemName: individualMode ? "doc" : marked.contains(item.id) ? "checkmark.circle.fill" : "circle").foregroundStyle(DustletBrand.indigo)
                     VStack(alignment: .leading, spacing: 3) {
                         Text(item.name).foregroundStyle(.primary).lineLimit(2)
                         Text(MediaSizing.format(item.bytes)).font(.caption).foregroundStyle(.secondary)
@@ -357,14 +425,14 @@ struct FileStudioView: View {
                     Spacer()
                 }
             }.buttonStyle(.plain)
-            if item.audio { Button { audio = item } label: { Image(systemName: "waveform") }.buttonStyle(.borderless).accessibilityLabel("Edit audio") }
+            if item.audio && !individualMode { Button { audio = item } label: { Image(systemName: "waveform") }.buttonStyle(.borderless).accessibilityLabel("Edit audio") }
         }.disabled(busy || choosingFolder)
     }
-    @MainActor private func acceptFolder(_ url: URL) async {
+    @MainActor private func acceptFolder(_ url: PickedURL) async {
         defer { choosingFolder = false }
         do {
             let newLease = try await Task.detached(priority: .userInitiated) { try FolderLease(url) }.value
-            lease = newLease; scan = FileScan(); scanned = false; marked = []; cancelled = false
+            lease = newLease; individualFiles = []; scan = FileScan(); scanned = false; marked = []; cancelled = false
             choosingFolder = false
             task = Task { await runScan() }
         } catch {
@@ -372,18 +440,21 @@ struct FileStudioView: View {
         }
     }
     @MainActor private func runScan() async {
-        guard let lease, !busy else { return }
+        guard !busy, lease != nil || individualMode else { return }
+        let folder = lease
+        let files = individualFiles
         busy = true; scanned = false; marked = []; progress = 0; cancelled = false
         defer { busy = false; task = nil }
         let worker = Task.detached(priority: .utility) {
-            await FolderScanner.scan(lease.url) { value in await MainActor.run { progress = value } }
+            if let folder { return await FolderScanner.scan(folder.url) { value in await MainActor.run { progress = value } } }
+            return await FolderScanner.scanSelected(files) { value in await MainActor.run { progress = value } }
         }
         let result = await withTaskCancellationHandler(operation: { await worker.value }, onCancel: { worker.cancel() })
         guard !Task.isCancelled else { return }
         scan = result; scanned = true
     }
     private func removeSelected() {
-        guard let lease, !busy else { return }
+        guard let lease, !busy, !individualMode else { return }
         let selected = uniqueItems.filter { marked.contains($0.id) }
         // In duplicate mode always retain at least one member from each exact group.
         if scan.duplicateGroups.contains(where: { $0.allSatisfy { marked.contains($0.id) } }) {

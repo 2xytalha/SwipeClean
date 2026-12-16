@@ -63,11 +63,13 @@ enum ExactMediaVerifier {
             }
         }, onCancel: { state.cancel() })
     }
-    static func verify(_ assets: [PHAsset], into initial: SmartResults, progress: @escaping (Double) async -> Void) async -> SmartResults {
+    static func verify(_ assets: [PHAsset], into initial: SmartResults, depth: ScanDepth, progress: @escaping (Double) async -> Void) async -> SmartResults {
         var result = initial
         var candidates: [MetadataKey: [Candidate]] = [:]
+        let suspected = initial.duplicates.union(initial.duplicateVideos)
         for asset in assets {
             if Task.isCancelled { return result }
+            if !depth.isDetailed && !suspected.contains(asset.localIdentifier) { continue }
             guard !asset.mediaSubtypes.contains(.photoLive) else { continue }
             let resources = PHAssetResource.assetResources(for: asset)
             let video = asset.mediaType == .video
@@ -90,7 +92,7 @@ enum ExactMediaVerifier {
                     matches[hash, default: []].append(candidate)
                 } else { result.verificationUnavailable += 1 }
                 processed += 1
-                await progress(Double(processed) / Double(max(1, count)))
+                if processed % 8 == 0 || processed == count { await progress(Double(processed) / Double(max(1, count))) }
             }
             for (hash, identical) in matches where identical.count > 1 {
                 let key = (identical[0].video ? "video:" : "photo:") + hash

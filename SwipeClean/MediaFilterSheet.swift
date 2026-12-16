@@ -52,8 +52,8 @@ struct MediaFilterSheet: View {
                                             if model.filter == item.0 { Image(systemName: "checkmark.circle.fill").foregroundStyle(group.color) }
                                         }
                                         Text(item.0.title).font(.subheadline.weight(.semibold)).foregroundStyle(.primary).fixedSize(horizontal: false, vertical: true)
-                                        if item.0.requiresScan && !model.scanFinished {
-                                            Text(LocalizedStringKey(model.scanProgress == nil ? "Tap to scan" : "Scanning…")).font(.caption).foregroundStyle(.secondary)
+                                        if !model.resultsReady(item.0) {
+                                            Text(LocalizedStringKey(model.scanProgress != nil ? "Scanning…" : item.0.requiresDetailedScan ? "Detailed scan needed" : "Tap to scan")).font(.caption).foregroundStyle(.secondary)
                                         } else { Text("\(model.count(item.0)) items").font(.caption).foregroundStyle(.secondary) }
                                     }.padding(13).frame(maxWidth: .infinity, minHeight: 91, alignment: .leading)
                                         .background(group.color.opacity(model.filter == item.0 ? 0.16 : 0.07), in: RoundedRectangle(cornerRadius: 18))
