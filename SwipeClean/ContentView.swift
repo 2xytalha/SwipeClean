@@ -49,6 +49,16 @@ struct ContentView: View {
     @AppStorage("SwipeClean.sensitivity") private var sensitivity = 90.0
 
     var body: some View {
+        lifecycleView
+        .alert("Operation failed", isPresented: Binding(get: { model.error != nil }, set: { if !$0 { model.error = nil } })) {
+            Button("OK") { model.error = nil }
+        } message: { Text(model.error ?? "") }
+        .alert("Deletion complete", isPresented: Binding(get: { model.deletedCount != nil }, set: { if !$0 { model.deletedCount = nil } })) {
+            Button("OK") { model.deletedCount = nil }
+        } message: { Text("Items moved to Recently Deleted. Empty that album in Photos to reclaim storage immediately.") }
+    }
+
+    private var tabs: some View {
         TabView(selection: $tab) {
             NavigationStack { landing.toolbar(.hidden, for: .navigationBar) }
                 .tabItem { Label("Home", systemImage: "house") }.tag(0)
@@ -80,6 +90,10 @@ struct ContentView: View {
             NavigationStack { settingsForm }
                 .tabItem { Label("Settings", systemImage: "gearshape") }.tag(3)
         }
+    }
+
+    private var reviewPresentations: some View {
+        tabs
         .sheet(isPresented: $showFilters, onDismiss: {
             if let selection = filterSelection {
                 filterSelection = nil
@@ -110,6 +124,10 @@ struct ContentView: View {
                 Button(album.title) { chooseAlbum = false; open(.all, album: album.id) }
             }.navigationTitle("Albums").toolbar { Button("Done") { chooseAlbum = false } } }
         }
+    }
+
+    private var modulePresentations: some View {
+        reviewPresentations
         .sheet(isPresented: $people) { PeopleView() }
         .sheet(isPresented: $life) { LifeView() }
         .sheet(isPresented: $files) { FileStudioView() }
@@ -154,6 +172,10 @@ struct ContentView: View {
                 }.navigationTitle("Burst photos").toolbar { Button("Done") { burstPicker = false } }
             }
         }
+    }
+
+    private var bufferedView: some View {
+        modulePresentations
         .onChange(of: model.upcoming.map { CardImageCache.revisionKey($0) }, initial: true) { _, _ in syncCardBuffer() }
         .onChange(of: autoLoadCloudPreviews) { _, _ in syncCardBuffer() }
         .onChange(of: tab) { _, _ in syncCardBuffer() }
@@ -162,6 +184,10 @@ struct ContentView: View {
         .onReceive(NotificationCenter.default.publisher(for: UIApplication.didReceiveMemoryWarningNotification)) { _ in
             CardImageCache.shared.trimForMemoryPressure()
         }
+    }
+
+    private var lifecycleView: some View {
+        bufferedView
         .onAppear { model.protectFavorites = protectFavorites; if !onboarded { guide = true } }
         .onChange(of: protectFavorites) { _, value in model.protectFavorites = value }
         .onChange(of: tab) { _, value in if value == 1 && swipeMode && model.authorized && !swipeGuided && !personal { swipeGuide = true } }
@@ -178,12 +204,7 @@ struct ContentView: View {
             if phase != .active { CardImageCache.shared.preheat([], allowNetwork: false) }
             if phase == .background { model.flushProgress() }
         }
-        .alert("Operation failed", isPresented: Binding(get: { model.error != nil }, set: { if !$0 { model.error = nil } })) {
-            Button("OK") { model.error = nil }
-        } message: { Text(model.error ?? "") }
-        .alert("Deletion complete", isPresented: Binding(get: { model.deletedCount != nil }, set: { if !$0 { model.deletedCount = nil } })) {
-            Button("OK") { model.deletedCount = nil }
-        } message: { Text("Items moved to Recently Deleted. Empty that album in Photos to reclaim storage immediately.") }
+
     }
 
     @ToolbarContentBuilder private var settingsToolbar: some ToolbarContent {
