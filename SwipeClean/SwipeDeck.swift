@@ -51,7 +51,6 @@ struct SwipeDeck: View {
                         .environment(\.layoutDirection, layoutDirection)
                         .environment(\.colorScheme, colorScheme)
                         .environment(\.dynamicTypeSize, dynamicType)
-                        .environment(\.accessibilityReduceMotion, reduceMotion)
                         .tint(DustletBrand.indigo)
                 }
                 .id(asset.localIdentifier)
