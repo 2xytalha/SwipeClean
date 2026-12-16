@@ -113,7 +113,7 @@
 "Use undo to reverse the last review decision. Hold the photo for a full-screen preview. The compression button creates a smaller copy." = "Son kararı geri almak için geri al düğmesini kullan. Tam ekran ön izleme için fotoğrafa basılı tut. Sıkıştırma düğmesi küçük bir kopya oluşturur.";
 "Review before deleting" = "Silmeden önce incele";
 "The review button opens your deletion list. Restore items or continue to the iOS confirmation." = "İnceleme düğmesi silme listesini açar. Öğeleri geri al veya iOS onayına geç.";
-"Welcome to SwipeClean" = "SwipeClean'e hoş geldin";
+"Welcome to Dustlet" = "Dustlet'e hoş geldin";
 "Choose a category on Home to open its own swipe queue. Similarity and blur suggestions are not automatic deletions." = "Ana sayfadan kategori seçerek ona özel kaydırma listesini aç. Benzerlik ve bulanıklık önerileri otomatik silme yapmaz.";
 "Your statistics" = "İstatistiklerin";
 "The Statistics tab shows review progress, deleted items and cleanup history." = "İstatistikler sekmesinde ilerleme, silinen öğeler ve temizlik geçmişi yer alır.";
@@ -166,3 +166,6 @@
 "Ruby" = "Yakut";
 "Estimated lifetime cleanup" = "Toplam tahmini alan kazancı";
 "Storage is reclaimed after Recently Deleted is emptied." = "Alan, Son Silinenler albümü boşaltıldığında geri kazanılır.";
+
+"Dark photos" = "Karanlık fotoğraflar";
+"Overexposed photos" = "Aşırı pozlanmış fotoğraflar";

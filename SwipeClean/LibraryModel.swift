@@ -2,7 +2,7 @@ import SwiftUI
 import Photos
 
 enum MediaFilter: String, CaseIterable, Identifiable {
-    case all, photos, videos, screenshots, recordings, similar, duplicates, blurry, large
+    case all, photos, videos, screenshots, recordings, similar, duplicates, blurry, dark, overexposed, large
     var id: String { rawValue }
     var title: LocalizedStringKey {
         switch self {
@@ -14,6 +14,8 @@ enum MediaFilter: String, CaseIterable, Identifiable {
         case .similar: "Similar photos"
         case .duplicates: "Possible duplicates"
         case .blurry: "Blurry photos"
+        case .dark: "Dark photos"
+        case .overexposed: "Overexposed photos"
         case .large: "Large files"
         }
     }
@@ -25,7 +27,7 @@ enum MediaFilter: String, CaseIterable, Identifiable {
         case .screenshots: asset.mediaSubtypes.contains(.photoScreenshot)
         case .recordings: asset.mediaSubtypes.contains(.videoScreenRecording)
         case .large: MediaSizing.estimate(asset) >= 50_000_000
-        case .similar, .duplicates, .blurry: false
+        case .similar, .duplicates, .blurry, .dark, .overexposed: false
         }
     }
 }
@@ -106,6 +108,8 @@ final class LibraryModel: ObservableObject {
         case .similar: scanResults.similar.contains(asset.localIdentifier)
         case .duplicates: scanResults.duplicates.contains(asset.localIdentifier)
         case .blurry: scanResults.blurry.contains(asset.localIdentifier)
+        case .dark: scanResults.dark.contains(asset.localIdentifier)
+        case .overexposed: scanResults.overexposed.contains(asset.localIdentifier)
         default: category.matches(asset)
         }
     }

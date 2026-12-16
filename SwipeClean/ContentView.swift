@@ -39,7 +39,7 @@ struct ContentView: View {
                             dashboard
                             if let asset = model.remaining.first {
                                 SwipeDeck(asset: asset, model: model).id(asset.localIdentifier)
-                            } else if model.scanProgress != nil && [.similar,.duplicates,.blurry].contains(model.filter) {
+                            } else if model.scanProgress != nil && [.similar,.duplicates,.blurry,.dark,.overexposed].contains(model.filter) {
                                 Spacer()
                                 ProgressView(value: model.scanProgress ?? 0)
                                 Text("Scanning local photos…").foregroundStyle(.secondary)
@@ -80,7 +80,8 @@ struct ContentView: View {
         .onAppear { model.protectFavorites = protectFavorites; if !onboarded { guide = true } }
         .onChange(of: protectFavorites) { _, value in model.protectFavorites = value }
         .onChange(of: tab) { _, value in if value == 1 && model.authorized && !swipeGuided { swipeGuide = true } }
-        .onChange(of: model.filter) { _, value in if [.similar,.duplicates,.blurry].contains(value) && !model.scanFinished { model.startScan() } }
+        .onChange(of: model.authorized) { _, value in if value && tab == 1 && !swipeGuided { swipeGuide = true } }
+        .onChange(of: model.filter) { _, value in if [.similar,.duplicates,.blurry,.dark,.overexposed].contains(value) && !model.scanFinished { model.startScan() } }
         .onChange(of: scenePhase) { _, phase in
             if phase == .active { model.reload() }
             if phase == .background { model.flushProgress() }
@@ -101,7 +102,7 @@ struct ContentView: View {
 
     private func open(_ filter: MediaFilter, month: String? = nil, album: String? = nil) {
         model.select(filter, month: month, album: album)
-        if [.similar, .duplicates, .blurry].contains(filter) && !model.scanFinished { model.startScan() }
+        if [.similar, .duplicates, .blurry, .dark, .overexposed].contains(filter) && !model.scanFinished { model.startScan() }
         tab = 1
     }
 
@@ -173,6 +174,8 @@ struct ContentView: View {
                     category(.similar, "photo.stack")
                     category(.duplicates, "square.on.square")
                     category(.blurry, "camera.filters")
+                    category(.dark, "moon")
+                    category(.overexposed, "sun.max")
                     category(.large, "externaldrive")
                     category(.screenshots, "iphone")
                     category(.recordings, "record.circle")
@@ -187,7 +190,7 @@ struct ContentView: View {
         }
     }
     private func category(_ filter: MediaFilter, _ icon: String) -> some View {
-        let smart = [MediaFilter.similar, .duplicates, .blurry].contains(filter)
+        let smart = [MediaFilter.similar, .duplicates, .blurry, .dark, .overexposed].contains(filter)
         return tile(filter.title, icon: icon, detail: smart && !model.scanFinished ? Text("Tap to scan") : Text("\(model.count(filter)) items")) { open(filter) }
     }
     private func tile(_ title: LocalizedStringKey, icon: String, detail: Text, action: @escaping () -> Void) -> some View {
