@@ -24,7 +24,7 @@
 - [ ] Verify RAW/ProRAW rendering, Live Photo still output orientation/metadata, and group UX on real device.
 
 ## Repair B — media tools and personal intelligence
-- [x] Implemented H.264 target bitrate budget and bounded retries, no time truncation, reject duration mismatch/missing audio/video track. Stereo AAC mix; HDR and original track layout not guaranteed. Build and device testing pending.
+- [x] Implemented H.264 target bitrate budget and bounded retries, no time truncation, reject duration mismatch/missing audio/video track. Stereo AAC mix; HDR and original track layout not guaranteed. Build 49789209677 succeeded after two compiler fixes; device testing pending.
 - [ ] Verify orientation, audio fidelity, duration tolerance and bitrate behavior on real devices.
 - [x] Target-video longest edge now controls encoding; comparison shows actual dimensions and nominal FPS. Hide irrelevant photo quality for video-only selection.
 - [ ] Validate output resolution/FPS, portrait/HDR and variable frame rates.
@@ -35,10 +35,14 @@
 - [ ] Validate multiple saved rules, reference search scope, learning reset/undo and storage-goal recommendations.
 
 ## Repair C — People, Life, Files
-- [ ] Safe complementary contact merge, explicit conflicts, group/account checks, avoid silently losing information.
-- [ ] Number formatting preview and explicit region-aware options, preserving extensions.
-- [ ] Portable password-encrypted archive with a suitable KDF, export/import preview, recovery limitations, archive cleanup.
-- [ ] Contact mutation safety: permission refresh, stale-record validation, backups, linked-account behavior, large lists and confirmations.
+- [x] Complementary phone/email union with label preservation when remaining vCard-visible fields match; preview, same-container and unified-contact checks, group membership union, encrypted pre-change backup. Build/device QA pending.
+- [ ] Verify account-specific fields and linked records on device; block unresolved conflicts, do not claim exhaustive merge.
+- [x] Explicit compact, Türkiye +90 and US/Canada +1 formatting, preview and confirmation; ambiguous and extension-bearing numbers unchanged.
+- [ ] Device validation; broader international numbering coverage remains limited.
+- [x] Portable vCard archive: PBKDF2-HMAC-SHA256 600,000 rounds, random 16-byte salt, authenticated version header, AES-256-GCM; export/share, password unlock, import count/name preview, explicit restore, local archive deletion.
+- [ ] Verify correct/wrong password, tamper detection, cross-device transfer, large archive performance and restoration fidelity.
+- [x] Contact removal, phone formatting and merge re-fetch records and compare displayed vCard snapshots; explicit formatting confirmation and full-access check; restore refreshes existing records.
+- [ ] Device-test stale records, linked accounts, group membership, large contact lists and permissions; vCard is not a complete account backup.
 - [ ] Calendar/Reminders: recurring-item decisions and occurrence/series boundaries, time zone and due-date correctness, safe review and permission changes. Recurring/invited events currently excluded deliberately.
 - [ ] File provider behavior: security-scoped lifetimes, scan errors, cancellation, recheck retained duplicate and target before deletion; do not promise recovery.
 - [ ] Audio trim/playback preview and output duration verification.

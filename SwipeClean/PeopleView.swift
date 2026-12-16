@@ -3,15 +3,17 @@ import Contacts
 import UniformTypeIdentifiers
 import CryptoKit
 import Security
+import CommonCrypto
 import UIKit
 
 private enum PeopleError: LocalizedError {
-    case fullAccess, invalid, archive, unsafeMerge
+    case fullAccess, invalid, archive, unsafeMerge, changed
     var errorDescription: String? {
         switch self {
         case .fullAccess: AppLanguage.localized("Full contacts access is required")
         case .invalid: AppLanguage.localized("The selected item is no longer available")
         case .archive: AppLanguage.localized("Unable to open contact archive")
+        case .changed: AppLanguage.localized("An item changed. Refresh and review again.")
         case .unsafeMerge: AppLanguage.localized("These contacts contain conflicting details. Review them in Contacts.")
         }
     }
@@ -64,6 +66,43 @@ private enum PeopleFilter: String, CaseIterable, Identifiable {
         }
     }
 }
+private enum PhoneFormat: String, CaseIterable, Identifiable {
+    case compact, turkey, northAmerica
+    var id: String { rawValue }
+    var title: LocalizedStringKey {
+        switch self {
+        case .compact: "Remove separators"
+        case .turkey: "Türkiye (+90)"
+        case .northAmerica: "US / Canada (+1)"
+        }
+    }
+    func convert(_ value: String) -> String? {
+        guard let digits = PeopleStore.digits(value) else { return nil }
+        let raw = value.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard raw.dropFirst().allSatisfy({ $0 != "+" }), !digits.hasPrefix("00") else { return nil }
+        if self == .compact { return digits }
+        let number: String
+        let prefix: String
+        switch self {
+        case .compact: return digits
+        case .turkey:
+            prefix = "+90"
+            if digits.hasPrefix("+90"), digits.count == 13 { number = String(digits.dropFirst(3)) }
+            else if digits.hasPrefix("0"), digits.count == 11 { number = String(digits.dropFirst()) }
+            else if !digits.hasPrefix("+"), digits.count == 10 { number = digits }
+            else { return nil }
+            guard let first = number.first, "23458".contains(first) else { return nil }
+        case .northAmerica:
+            prefix = "+1"
+            if digits.hasPrefix("+1"), digits.count == 12 { number = String(digits.dropFirst(2)) }
+            else if digits.hasPrefix("1"), digits.count == 11 { number = String(digits.dropFirst()) }
+            else if !digits.hasPrefix("+"), digits.count == 10 { number = digits }
+            else { return nil }
+            guard let first = number.first, "23456789".contains(first), "23456789".contains(number[number.index(number.startIndex, offsetBy: 3)]) else { return nil }
+        }
+        return prefix + number
+    }
+}
 private struct PersonGroup: Identifiable {
     let id: String
     let people: [CNContact]
@@ -105,7 +144,7 @@ private struct PersonGroup: Identifiable {
         let name = CNContactFormatter.string(from: c, style: .fullName) ?? ""
         return name.isEmpty ? (c.organizationName.isEmpty ? AppLanguage.localized("Unnamed contact") : c.organizationName) : name
     }
-    static func digits(_ raw: String) -> String? {
+    nonisolated static func digits(_ raw: String) -> String? {
         let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty, trimmed.unicodeScalars.allSatisfy({ CharacterSet.decimalDigits.contains($0) || "+-(). ".unicodeScalars.contains($0) }) else { return nil }
         let digits = trimmed.compactMap { $0.wholeNumberValue }.map(String.init).joined()
@@ -131,7 +170,7 @@ private struct PersonGroup: Identifiable {
             { let ids = Set(groupsFor(filter).flatMap { $0.people.map(\.identifier) }); return contacts.filter { ids.contains($0.identifier) } }()
         }
     }
-    func current(_ id: String) throws -> CNContact {
+    func current(_ id: String, expected: CNContact? = nil) throws -> CNContact {
         guard full, CNContactStore.authorizationStatus(for: .contacts) == .authorized else { throw PeopleError.fullAccess }
         guard let item = contacts.first(where: { $0.identifier == id }) else { throw PeopleError.invalid }
         let predicate = CNContact.predicateForContacts(withIdentifiers: [item.identifier])
@@ -140,6 +179,7 @@ private struct PersonGroup: Identifiable {
         var value: CNContact?
         try store.enumerateContacts(with: request) { contact, _ in value = contact }
         guard let value else { throw PeopleError.invalid }
+        if let expected, try Self.signature(value) != Self.signature(expected) { throw PeopleError.changed }
         return value
     }
     func backup(_ list: [CNContact]) throws {
@@ -147,8 +187,12 @@ private struct PersonGroup: Identifiable {
         _ = try ContactVault.archive(CNContactVCardSerialization.data(with: list))
         archives = ContactVault.list()
     }
-    func remove(_ ids: Set<String>) throws {
-        let values = try ids.sorted().map(current)
+    func remove(_ ids: Set<String>, expected: [CNContact]) throws {
+        let snapshots = Dictionary(uniqueKeysWithValues: expected.map { ($0.identifier, $0) })
+        let values = try ids.sorted().map { id in
+            guard let snapshot = snapshots[id] else { throw PeopleError.changed }
+            return try current(id, expected: snapshot)
+        }
         try backup(values)
         let request = CNSaveRequest()
         for c in values {
@@ -157,14 +201,18 @@ private struct PersonGroup: Identifiable {
         }
         try store.execute(request); reload()
     }
-    func normalize(_ ids: Set<String>) throws {
-        let values = try ids.sorted().map(current)
+    func normalize(_ ids: Set<String>, format: PhoneFormat, expected: [CNContact]) throws {
+        let snapshots = Dictionary(uniqueKeysWithValues: expected.map { ($0.identifier, $0) })
+        let values = try ids.sorted().map { id in
+            guard let snapshot = snapshots[id] else { throw PeopleError.changed }
+            return try current(id, expected: snapshot)
+        }
         try backup(values)
         let request = CNSaveRequest()
         for c in values {
             guard let mutable = c.mutableCopy() as? CNMutableContact else { throw PeopleError.invalid }
             mutable.phoneNumbers = c.phoneNumbers.map { number in
-                guard let clean = Self.digits(number.value.stringValue) else { return number }
+                guard let clean = format.convert(number.value.stringValue) else { return number }
                 return number.settingValue(CNPhoneNumber(stringValue: clean))
             }
             request.update(mutable)
@@ -181,23 +229,57 @@ private struct PersonGroup: Identifiable {
             return !key.hasPrefix("UID:") && !key.hasPrefix("REV:") && !key.isEmpty
         }.sorted()
     }
-    func merge(_ ids: Set<String>, keep: String) throws {
-        guard ids.count > 1, ids.contains(keep) else { throw PeopleError.invalid }
-        let list = try ids.sorted().map(current)
-        guard let first = list.first(where: { $0.identifier == keep }) else { throw PeopleError.invalid }
-        let signature = try Self.signature(first)
-        guard try list.allSatisfy({ try Self.signature($0) == signature }) else { throw PeopleError.unsafeMerge }
-        let removing = ids.subtracting([keep])
-        // Do not collapse cross-account entries or discard group membership.
+    // Union labeled phone/email fields only if all other exported fields agree.
+    static func mergePreview(_ list: [CNContact], keep: String) throws -> CNMutableContact {
+        guard list.count > 1, let first = list.first(where: { $0.identifier == keep }),
+              let merged = first.mutableCopy() as? CNMutableContact else { throw PeopleError.invalid }
+        func baseSignature(_ c: CNContact) throws -> [String] {
+            guard let copy = c.mutableCopy() as? CNMutableContact else { throw PeopleError.invalid }
+            copy.phoneNumbers = []; copy.emailAddresses = []
+            return try signature(copy)
+        }
+        let base = try baseSignature(first)
+        guard try list.allSatisfy({ try baseSignature($0) == base }) else { throw PeopleError.unsafeMerge }
+        var phones = first.phoneNumbers
+        var emails = first.emailAddresses
+        for c in list where c.identifier != keep {
+            for number in c.phoneNumbers where !phones.contains(where: { $0.label == number.label && $0.value.stringValue == number.value.stringValue }) {
+                phones.append(CNLabeledValue(label: number.label, value: number.value))
+            }
+            for email in c.emailAddresses where !emails.contains(where: { $0.label == email.label && $0.value == email.value }) {
+                emails.append(CNLabeledValue(label: email.label, value: email.value))
+            }
+        }
+        merged.phoneNumbers = phones; merged.emailAddresses = emails
+        guard try baseSignature(merged) == base else { throw PeopleError.unsafeMerge }
+        return merged
+    }
+    func merge(_ expected: [CNContact], keep: String) throws {
+        let list = try expected.map { try current($0.identifier, expected: $0) }
+        let merged = try Self.mergePreview(list, keep: keep)
+        let removing = list.filter { $0.identifier != keep }
         let containers = try list.map { c in
             try store.containers(matching: CNContainer.predicateForContainerOfContact(withIdentifier: c.identifier)).first?.identifier
         }
         guard let firstContainer = containers.first ?? nil, containers.allSatisfy({ $0 == firstContainer }) else { throw PeopleError.unsafeMerge }
+        // Reject linked contacts: deleting one backing record may alter a unified person.
+        for c in list {
+            let unified = try store.unifiedContact(withIdentifier: c.identifier, keysToFetch: Self.keys)
+            guard try Self.signature(unified) == Self.signature(c) else { throw PeopleError.unsafeMerge }
+        }
+        let request = CNSaveRequest()
+        let removedIDs = Set(removing.map(\.identifier))
         for group in try store.groups(matching: nil) {
             let ids = try members(group)
-            if !removing.isDisjoint(with: ids) && !ids.contains(keep) { throw PeopleError.unsafeMerge }
+            if !removedIDs.isDisjoint(with: ids) && !ids.contains(keep) { request.addMember(merged, to: group) }
         }
-        try remove(removing)
+        try backup(list)
+        request.update(merged)
+        for c in removing {
+            guard let mutable = c.mutableCopy() as? CNMutableContact else { throw PeopleError.invalid }
+            request.delete(mutable)
+        }
+        try store.execute(request); reload()
     }
     func exportVCF() throws -> URL {
         guard readable, !contacts.isEmpty else { throw PeopleError.invalid }
@@ -206,10 +288,14 @@ private struct PersonGroup: Identifiable {
         return url
     }
     func restore(_ data: Data) throws {
-        guard full else { throw PeopleError.fullAccess }
+        guard full, CNContactStore.authorizationStatus(for: .contacts) == .authorized else { throw PeopleError.fullAccess }
         let imported = try CNContactVCardSerialization.contacts(with: data)
         guard !imported.isEmpty, imported.count <= 5000 else { throw PeopleError.invalid }
-        let existing = Set(try contacts.map { try Self.signature($0).joined(separator: "\n") })
+        let fresh = CNContactFetchRequest(keysToFetch: Self.keys)
+        fresh.unifyResults = false
+        var currentContacts: [CNContact] = []
+        try store.enumerateContacts(with: fresh) { item, _ in currentContacts.append(item) }
+        let existing = Set(try currentContacts.map { try Self.signature($0).joined(separator: "\n") })
         var seen = existing
         let request = CNSaveRequest()
         var count = 0
@@ -244,7 +330,7 @@ private struct PersonGroup: Identifiable {
         return ids
     }
     func membership(_ group: CNGroup, desired: Set<String>) throws {
-        guard full, let currentGroup = try store.groups(matching: CNGroup.predicateForGroups(withIdentifiers: [group.identifier])).first else { throw PeopleError.invalid }
+        guard full, CNContactStore.authorizationStatus(for: .contacts) == .authorized, let currentGroup = try store.groups(matching: CNGroup.predicateForGroups(withIdentifiers: [group.identifier])).first else { throw PeopleError.invalid }
         let old = try members(currentGroup)
         let request = CNSaveRequest()
         for id in desired.subtracting(old) { request.addMember(try current(id), to: currentGroup) }
@@ -264,11 +350,17 @@ struct PeopleView: View {
     @State private var showGroups = false
     @State private var showNormalize = false
     @State private var normalizeIDs = Set<String>()
+    @State private var normalizeSnapshot: [CNContact] = []
+    @State private var phoneFormat: PhoneFormat = .compact
+    @State private var confirmNormalize = false
+    @State private var portableArchive = false
     @State private var showMerge = false
     @Environment(\.scenePhase) private var scenePhase
     @State private var mergeGroup: PersonGroup?
     @State private var keepID = ""
     @State private var showArchive = false
+    @State private var archiveToDelete: URL?
+    @State private var confirmArchiveDelete = false
     var body: some View {
         NavigationStack {
             List {
@@ -292,7 +384,7 @@ struct PeopleView: View {
                         }
                     } header: { Text("People") }
                     Section {
-                        Button { normalizeIDs = []; showNormalize = true } label: { Label("Format phone numbers", systemImage: "phone") }.disabled(!model.full)
+                        Button { normalizeIDs = []; normalizeSnapshot = model.contacts; showNormalize = true } label: { Label("Format phone numbers", systemImage: "phone") }.disabled(!model.full)
                         Button { showGroups = true } label: { Label("Contact groups", systemImage: "person.3") }.disabled(!model.full)
                     }
                     Section {
@@ -301,7 +393,8 @@ struct PeopleView: View {
                         Button("Restore VCF backup") { importVCF = true }.disabled(!model.full)
                         Button("Create encrypted archive") { perform { try model.backup(model.contacts) } }
                         Button("Encrypted archives") { showArchive = true }
-                        Text("Encrypted archives use a device-only key. Export VCF separately for transfer to another device. VCF does not include every account-specific field.").font(.caption).foregroundStyle(.secondary)
+                        Button("Portable encrypted backup") { portableArchive = true }
+                        Text("Local archives use a device-only key. Portable encrypted backups use your password. vCard backups do not include every account-specific field.").font(.caption).foregroundStyle(.secondary)
                     } header: { Text("Contact backup") }
                 } else {
                     Section {
@@ -317,28 +410,36 @@ struct PeopleView: View {
                 .onChange(of: scenePhase) { _, phase in if phase == .active { model.reload() } }
                 .sheet(isPresented: $showSwipe) { PeopleSwipe(model: model, items: model.filtered(filter)) }
                 .sheet(isPresented: $showGroups) { ContactGroupsView(model: model) }
+                .sheet(isPresented: $portableArchive) { PortableContactBackupView(model: model) }
                 .sheet(isPresented: $showNormalize) {
                     NavigationStack {
                         List {
-                            Text("Only formatting characters are removed. Country codes and extensions are not guessed.").font(.caption)
-                            ForEach(model.contacts.filter { c in c.phoneNumbers.contains { p in PeopleStore.digits(p.value.stringValue).map { $0 != p.value.stringValue } ?? false } }, id: \.identifier) { c in
+                            Text("Choose a numbering region only for contacts you know belong to it. Extensions and ambiguous numbers are left unchanged.").font(.caption)
+                            Picker("Phone format", selection: $phoneFormat) { ForEach(PhoneFormat.allCases) { Text($0.title).tag($0) } }
+                                .onChange(of: phoneFormat) { _, _ in normalizeIDs = [] }
+                            ForEach(normalizeSnapshot.filter { c in c.phoneNumbers.contains { p in phoneFormat.convert(p.value.stringValue).map { $0 != p.value.stringValue } ?? false } }, id: \.identifier) { c in
                                 Button { if normalizeIDs.contains(c.identifier) { normalizeIDs.remove(c.identifier) } else { normalizeIDs.insert(c.identifier) } } label: {
                                     VStack(alignment: .leading) {
                                         Label(PeopleStore.name(c), systemImage: normalizeIDs.contains(c.identifier) ? "checkmark.circle.fill" : "circle")
                                         ForEach(c.phoneNumbers, id: \.identifier) { p in
-                                            if let clean = PeopleStore.digits(p.value.stringValue) { Text(p.value.stringValue + " → " + clean).font(.caption).foregroundStyle(.secondary) }
+                                            if let clean = phoneFormat.convert(p.value.stringValue), clean != p.value.stringValue { Text(p.value.stringValue + " → " + clean).font(.caption).foregroundStyle(.secondary) }
                                         }
                                     }.foregroundStyle(.primary)
                                 }
                             }
-                            Button("Apply selected formatting") { perform { try model.normalize(normalizeIDs); showNormalize = false } }.disabled(normalizeIDs.isEmpty)
+                            Button("Apply selected formatting") { confirmNormalize = true }.disabled(normalizeIDs.isEmpty)
                         }.navigationTitle("Format phone numbers").toolbar { Button("Done") { showNormalize = false } }
+                            .confirmationDialog("Apply phone number changes?", isPresented: $confirmNormalize, titleVisibility: .visible) {
+                                Button("Apply selected formatting") { perform { try model.normalize(normalizeIDs, format: phoneFormat, expected: normalizeSnapshot); showNormalize = false } }
+                                Button("Cancel", role: .cancel) {}
+                            }
+                            .alert("Operation failed", isPresented: Binding(get: { model.error != nil }, set: { if !$0 { model.error = nil } })) { Button("OK") { model.error = nil } } message: { Text(model.error ?? "") }
                     }
                 }
                 .sheet(item: $mergeGroup) { group in
                     NavigationStack {
                         List {
-                            Text("Only identical exported contact details can be merged safely. A protected backup is created first.").font(.footnote)
+                            Text("Phone numbers and email addresses can be combined when other exported details agree. Conflicts and different accounts are blocked. A protected backup is created first.").font(.footnote)
                             Picker("Keep contact", selection: $keepID) { ForEach(group.people, id: \.identifier) { c in Text(PeopleStore.name(c)).tag(c.identifier) } }
                             ForEach(group.people, id: \.identifier) { c in
                                 VStack(alignment: .leading) {
@@ -347,10 +448,17 @@ struct PeopleView: View {
                                     ForEach(c.emailAddresses, id: \.identifier) { Text($0.value as String) }
                                 }
                             }
-                            Button("Merge identical contacts", role: .destructive) { showMerge = true }
+                            if let merged = try? PeopleStore.mergePreview(group.people, keep: keepID) {
+                                Section("Merged contact preview") {
+                                    Text(PeopleStore.name(merged)).font(.headline)
+                                    ForEach(merged.phoneNumbers, id: \.identifier) { Text($0.value.stringValue) }
+                                    ForEach(merged.emailAddresses, id: \.identifier) { Text($0.value as String) }
+                                }
+                                Button("Merge selected contacts", role: .destructive) { showMerge = true }
+                            } else { Text("These contacts contain conflicting details. Review them in Contacts.").foregroundStyle(.secondary) }
                         }.navigationTitle("Possible duplicate contacts").toolbar { Button("Done") { mergeGroup = nil } }
                             .confirmationDialog("Merge selected contacts?", isPresented: $showMerge, titleVisibility: .visible) {
-                                Button("Merge identical contacts", role: .destructive) { perform { try model.merge(Set(group.people.map(\.identifier)), keep: keepID); mergeGroup = nil } }
+                                Button("Merge selected contacts", role: .destructive) { perform { try model.merge(group.people, keep: keepID); mergeGroup = nil } }
                                 Button("Cancel", role: .cancel) {}
                             }
                             .alert("Operation failed", isPresented: Binding(get: { model.error != nil }, set: { if !$0 { model.error = nil } })) { Button("OK") { model.error = nil } } message: { Text(model.error ?? "") }
@@ -367,8 +475,16 @@ struct PeopleView: View {
                                         if let date = try? url.resourceValues(forKeys: [.creationDateKey]).creationDate { Text(date, style: .date).font(.caption) }
                                     }
                                 }.disabled(!model.full)
+                                .swipeActions(edge: .trailing, allowsFullSwipe: false) {
+                                    Button(role: .destructive) { archiveToDelete = url; confirmArchiveDelete = true } label: { Label("Delete archive", systemImage: "trash") }
+                                }
                             }
                         }.navigationTitle("Encrypted archives").toolbar { Button("Done") { showArchive = false } }
+                            .confirmationDialog("Permanently delete this archive?", isPresented: $confirmArchiveDelete, titleVisibility: .visible) {
+                                Button("Delete archive", role: .destructive) { perform { if let url = archiveToDelete, model.archives.contains(url) { try FileManager.default.removeItem(at: url); model.archives = ContactVault.list() }; archiveToDelete = nil } }
+                                Button("Cancel", role: .cancel) { archiveToDelete = nil }
+                            }
+                            .alert("Operation failed", isPresented: Binding(get: { model.error != nil }, set: { if !$0 { model.error = nil } })) { Button("OK") { model.error = nil } } message: { Text(model.error ?? "") }
                     }
                 }
                 .fileImporter(isPresented: $importVCF, allowedContentTypes: [.vCard]) { result in
@@ -389,6 +505,7 @@ struct PeopleView: View {
     private func perform(_ action: () throws -> Void) { do { try action() } catch { model.error = error.localizedDescription } }
 }
 private struct PeopleSwipe: View {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @ObservedObject var model: PeopleStore
     let items: [CNContact]
     @Environment(\.dismiss) private var dismiss
@@ -431,7 +548,7 @@ private struct PeopleSwipe: View {
             }.padding().navigationTitle("Swipe contacts").toolbar { Button("Done") { dismiss() } }
                 .confirmationDialog("Remove marked contacts?", isPresented: $confirm, titleVisibility: .visible) {
                     Button("Remove marked contacts", role: .destructive) {
-                        do { try model.remove(marked); marked.removeAll(); dismiss() } catch { model.error = error.localizedDescription }
+                        do { try model.remove(marked, expected: items); marked.removeAll(); dismiss() } catch { model.error = error.localizedDescription }
                     }
                     Button("Cancel", role: .cancel) {}
                 }
@@ -441,7 +558,7 @@ private struct PeopleSwipe: View {
     private func next(_ remove: Bool) {
         guard index < items.count else { return }
         if remove { marked.insert(items[index].identifier) }
-        withAnimation(.easeOut(duration: 0.18)) { index += 1; offset = 0 }
+        withAnimation(reduceMotion ? nil : .easeOut(duration: 0.18)) { index += 1; offset = 0 }
     }
 }
 private struct ContactGroupsView: View {
@@ -488,5 +605,150 @@ private struct ContactGroupsView: View {
                 }
                 .alert("Operation failed", isPresented: Binding(get: { model.error != nil }, set: { if !$0 { model.error = nil } })) { Button("OK") { model.error = nil } } message: { Text(model.error ?? "") }
         }
+    }
+}
+
+private enum PortableArchive {
+    // Version 1: 8-byte magic, 16-byte salt, CryptoKit combined nonce/ciphertext/tag.
+    // PBKDF2-HMAC-SHA256 (600,000 rounds), AES-256-GCM with header authentication.
+    static let magic = Data("DUSTLET1".utf8)
+    static let limit = 20_000_000
+    private static func key(_ password: String, salt: Data) throws -> SymmetricKey {
+        let secret = Data(password.utf8)
+        guard !secret.isEmpty, secret.count <= 4096, salt.count == 16 else { throw PeopleError.archive }
+        var bytes = Data(repeating: 0, count: 32)
+        let status = bytes.withUnsafeMutableBytes { output in
+            secret.withUnsafeBytes { input in
+                salt.withUnsafeBytes { random in
+                    CCKeyDerivationPBKDF(CCPBKDFAlgorithm(kCCPBKDF2),
+                        input.bindMemory(to: Int8.self).baseAddress, secret.count,
+                        random.bindMemory(to: UInt8.self).baseAddress, salt.count,
+                        CCPseudoRandomAlgorithm(kCCPRFHmacAlgSHA256), 600_000,
+                        output.bindMemory(to: UInt8.self).baseAddress, 32)
+                }
+            }
+        }
+        guard status == kCCSuccess else { throw PeopleError.archive }
+        return SymmetricKey(data: bytes)
+    }
+    static func seal(_ data: Data, password: String) throws -> Data {
+        guard !data.isEmpty, data.count <= limit else { throw PeopleError.invalid }
+        var salt = Data(repeating: 0, count: 16)
+        let status = salt.withUnsafeMutableBytes { bytes in
+            SecRandomCopyBytes(kSecRandomDefault, 16, bytes.baseAddress!)
+        }
+        guard status == errSecSuccess else { throw PeopleError.archive }
+        let header = magic + salt
+        guard let combined = try AES.GCM.seal(data, using: key(password, salt: salt), authenticating: header).combined else { throw PeopleError.archive }
+        return header + combined
+    }
+    static func open(_ data: Data, password: String) throws -> Data {
+        guard data.count >= 52, data.count <= limit + 52, data.prefix(8) == magic else { throw PeopleError.archive }
+        let header = Data(data.prefix(24))
+        let salt = Data(header.suffix(16))
+        let box = try AES.GCM.SealedBox(combined: Data(data.dropFirst(24)))
+        return try AES.GCM.open(box, using: key(password, salt: salt), authenticating: header)
+    }
+}
+private struct PortableContactBackupView: View {
+    @ObservedObject var model: PeopleStore
+    @Environment(\.dismiss) private var dismiss
+    @State private var password = ""
+    @State private var repeatPassword = ""
+    @State private var importPassword = ""
+    @State private var encrypted: Data?
+    @State private var imported: Data?
+    @State private var names: [String] = []
+    @State private var exportURL: URL?
+    @State private var chooseFile = false
+    @State private var busy = false
+    @State private var confirmRestore = false
+    @State private var error: String?
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section {
+                    Text("Use a strong password. Dustlet cannot recover a forgotten backup password. Keep the exported file somewhere safe.").font(.footnote).foregroundStyle(.secondary)
+                    SecureField("Backup password", text: $password).textContentType(.newPassword)
+                    SecureField("Repeat password", text: $repeatPassword).textContentType(.newPassword)
+                    Button("Prepare encrypted backup") { Task { await prepare() } }
+                        .disabled(busy || password.count < 12 || password != repeatPassword || model.contacts.isEmpty)
+                    if let exportURL {
+                        ShareLink(item: exportURL) { Label("Share encrypted backup", systemImage: "square.and.arrow.up") }.disabled(busy)
+                    }
+                    if !model.full { Text("Only accessible contacts are included.").font(.caption).foregroundStyle(.secondary) }
+                } header: { Text("Export") }
+                Section {
+                    Button("Choose encrypted backup") { chooseFile = true }.disabled(busy || !model.full)
+                    if encrypted != nil {
+                        SecureField("Backup password", text: $importPassword).textContentType(.password)
+                        Button("Unlock and preview") { Task { await unlock() } }.disabled(busy || importPassword.isEmpty)
+                    }
+                    if imported != nil {
+                        LabeledContent("Contacts", value: names.count.formatted())
+                        ForEach(0..<min(names.count, 30), id: \.self) { index in Text(names[index]) }
+                        if names.count > 30 { Text("Only the first 30 entries are shown.").font(.caption) }
+                        Text("Restoring adds new entries; existing exact matches are skipped. Groups and account-specific data may not be restored.").font(.footnote).foregroundStyle(.secondary)
+                        Button("Restore contacts") { confirmRestore = true }.disabled(busy || !model.full)
+                    }
+                } header: { Text("Import") }
+                if busy { ProgressView() }
+            }.navigationTitle("Portable encrypted backup")
+                .toolbar { Button("Done") { dismiss() }.disabled(busy) }
+                .interactiveDismissDisabled(busy)
+                .fileImporter(isPresented: $chooseFile, allowedContentTypes: [.data]) { result in
+                    do {
+                        let url = try result.get()
+                        let access = url.startAccessingSecurityScopedResource()
+                        defer { if access { url.stopAccessingSecurityScopedResource() } }
+                        guard let size = try url.resourceValues(forKeys: [.fileSizeKey]).fileSize, size >= 52, size <= PortableArchive.limit + 52 else { throw PeopleError.archive }
+                        let data = try Data(contentsOf: url)
+                        guard data.prefix(8) == PortableArchive.magic else { throw PeopleError.archive }
+                        encrypted = data; imported = nil; names = []; importPassword = ""
+                    } catch { self.error = AppLanguage.localized("Unable to open contact archive") }
+                }
+                .confirmationDialog("Restore contacts as new entries?", isPresented: $confirmRestore, titleVisibility: .visible) {
+                    Button("Restore contacts") {
+                        do { if let imported { try model.restore(imported) }; clearImport() }
+                        catch { self.error = error.localizedDescription }
+                    }
+                    Button("Cancel", role: .cancel) {}
+                }
+                .alert("Operation failed", isPresented: Binding(get: { error != nil }, set: { if !$0 { error = nil } })) { Button("OK") { error = nil } } message: { Text(error ?? "") }
+        }.onDisappear {
+            if let exportURL { try? FileManager.default.removeItem(at: exportURL) }
+            password = ""; repeatPassword = ""; clearImport()
+        }
+    }
+    @MainActor private func prepare() async {
+        guard !busy, password.count >= 12, password == repeatPassword, model.readable else { return }
+        busy = true; defer { busy = false }
+        let secret = password
+        do {
+            model.reload()
+            guard model.readable, !model.contacts.isEmpty else { throw PeopleError.invalid }
+            let data = try CNContactVCardSerialization.data(with: model.contacts)
+            let sealed = try await Task.detached(priority: .userInitiated) { try PortableArchive.seal(data, password: secret) }.value
+            let url = FileManager.default.temporaryDirectory.appendingPathComponent("Dustlet-contacts-" + UUID().uuidString + ".dustletbackup")
+            try sealed.write(to: url, options: [.atomic, .completeFileProtection])
+            if let exportURL { try? FileManager.default.removeItem(at: exportURL) }
+            exportURL = url; password = ""; repeatPassword = ""
+        } catch { self.error = error.localizedDescription }
+    }
+    @MainActor private func unlock() async {
+        guard let encrypted, !busy, !importPassword.isEmpty else { return }
+        busy = true; defer { busy = false }
+        let secret = importPassword
+        imported = nil; names = []
+        do {
+            let data = try await Task.detached(priority: .userInitiated) { try PortableArchive.open(encrypted, password: secret) }.value
+            let values = try CNContactVCardSerialization.contacts(with: data)
+            guard !values.isEmpty, values.count <= 5000 else { throw PeopleError.invalid }
+            names = values.map(PeopleStore.name)
+            imported = data; importPassword = ""
+        } catch { self.error = AppLanguage.localized("Incorrect password or damaged backup") }
+    }
+    private func clearImport() {
+        encrypted = nil; imported = nil; names = []; importPassword = ""
     }
 }

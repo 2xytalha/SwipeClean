@@ -22,7 +22,9 @@ Initial implementations: People (8) — swipe review, possible duplicates and sa
 ## Repair track — before Phase 4
 The audit in docs/dustlet-quality-audit.md is the source of truth for unfinished behavior. Expanded repair A (v0.5.1 build 7): grouped review, actual verified resource sizes, RAW metadata/rendered copies, sparse long-range anchors and possible same-aspect edits; build succeeded, device validation pending. Do not count first implementations as finished.
 
-Repair B checkpoint (v0.5.2 build 8): target bitrate encoder with full-duration/audio-track checks, actual output dimensions/FPS, shared preview zoom, before/after video players, trim and frame previews, individual save, photo cancellation. Build/device testing pending. No new phase.
+Repair B checkpoint (v0.5.2 build 8): target bitrate encoder with full-duration/audio-track checks, actual output dimensions/FPS, shared preview zoom, before/after video players, trim and frame previews, individual save, photo cancellation. Build 49789209677 succeeded; device testing pending. No new phase.
+
+Repair C1 checkpoint (v0.5.3 build 9): safe complementary phone/email merge with preview, same-account checks and group preservation, region-aware formatting, stale-record revalidation, portable password-encrypted vCard archive and local archive cleanup. Build/device QA pending. Calendar and Files remain in repair C2.
 
 ## Remaining quality gaps (audit before final)
 - Multiple named rules implemented in phase 3 (up to 50); device QA pending.
