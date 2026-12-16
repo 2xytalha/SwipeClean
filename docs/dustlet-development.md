@@ -68,3 +68,6 @@ Fix rolling preview starvation after memory eviction, expand bounded window to 1
 
 ## v0.5.14
 Separate album/RAW metadata from native swipe permissions and root rendering. Deferred cancellable lookup, immediate fallback label, preview cache readiness and live mark checks. Build 20 unsigned; device verification pending.
+
+## v0.5.15
+Persistent native swipe controller, control-touch pan arbitration, inline noninteractive video layer with play/pause, revision-keyed readiness, shorter exit and expanded anonymous gesture diagnostics. Full-screen native video controls preserved. Build 21 unsigned; device QA pending.

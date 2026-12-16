@@ -24,6 +24,20 @@ final class SwipeFrameMetrics {
     private var samples = 0
     private var late = 0
     private var maxGap: Double = 0
+    private(set) var panBegins = 0
+    private(set) var transitionBlocked = 0
+    private(set) var permissionBlocked = 0
+    private(set) var shortGestures = 0
+    private(set) var cancelledGestures = 0
+    private(set) var horizontalCommits = 0
+    private(set) var controllerCreations = 0
+    func began() { panBegins += 1 }
+    func blockedTransition() { transitionBlocked += 1 }
+    func blockedPermission() { permissionBlocked += 1 }
+    func tooShort() { shortGestures += 1 }
+    func cancelled() { cancelledGestures += 1 }
+    func committed() { horizontalCommits += 1 }
+    func created() { controllerCreations += 1 }
     func record(gap: Double, expected: Double) {
         guard gap > 0, expected > 0 else { return }
         samples += 1
@@ -31,7 +45,7 @@ final class SwipeFrameMetrics {
         maxGap = max(maxGap, gap)
     }
     var report: String {
-        "Motion callback samples: \(samples), late: \(late), max gap: \(Int(maxGap * 1000)) ms"
+        "Motion callback samples: \(samples), late: \(late), max gap: \(Int(maxGap * 1000)) ms\nPans: \(panBegins), committed: \(horizontalCommits), short: \(shortGestures), cancelled: \(cancelledGestures)\nBlocked by transition: \(transitionBlocked), permission: \(permissionBlocked), controllers created: \(controllerCreations)"
     }
 }
 
@@ -51,6 +65,7 @@ struct NativeSwipeSurface<Content: View>: UIViewControllerRepresentable {
     let threshold: Double
     let reduceMotion: Bool
     let renderKey: String
+    let assetID: String
     let allowed: (SwipeMotionAction) -> Bool
     let commit: (SwipeMotionAction) -> Bool
     let doubleTap: () -> Void
@@ -60,11 +75,16 @@ struct NativeSwipeSurface<Content: View>: UIViewControllerRepresentable {
         let controller = NativeSwipeController(content: content())
         configure(controller)
         controller.renderKey = renderKey
+        controller.assetID = assetID
         return controller
     }
     func updateUIViewController(_ controller: NativeSwipeController<Content>, context: Context) {
         configure(controller)
-        if controller.renderKey != renderKey {
+        if controller.assetID != assetID {
+            controller.assetID = assetID
+            controller.renderKey = renderKey
+            controller.promote(content())
+        } else if controller.renderKey != renderKey {
             controller.renderKey = renderKey
             controller.updateContent(content())
         }
@@ -103,6 +123,8 @@ final class NativeSwipeController<Content: View>: UIViewController, UIGestureRec
     private var generation = 0
     private var pendingContent: Content?
     var renderKey = ""
+    var assetID = ""
+    private weak var swipePan: UIPanGestureRecognizer?
     var reverse = false
     var threshold: CGFloat = 90
     var reduceMotion = false
@@ -115,6 +137,7 @@ final class NativeSwipeController<Content: View>: UIViewController, UIGestureRec
 
     override func viewDidLoad() {
         super.viewDidLoad()
+        SwipeFrameMetrics.shared.created()
         view.backgroundColor = .clear
         view.clipsToBounds = true
         moving.backgroundColor = .clear
@@ -153,6 +176,10 @@ final class NativeSwipeController<Content: View>: UIViewController, UIGestureRec
         ])
         let pan = UIPanGestureRecognizer(target: self, action: #selector(drag(_:)))
         pan.maximumNumberOfTouches = 1
+        pan.cancelsTouchesInView = true
+        pan.delaysTouchesBegan = false
+        pan.delaysTouchesEnded = false
+        swipePan = pan
         pan.delegate = self
         view.addGestureRecognizer(pan)
         let tap = UITapGestureRecognizer(target: self, action: #selector(tapped(_:)))
@@ -171,17 +198,47 @@ final class NativeSwipeController<Content: View>: UIViewController, UIGestureRec
     private func applyPendingContent() {
         if let content = pendingContent { pendingContent = nil; host.rootView = AnyView(content) }
     }
+    /// Keep the same gesture recognizer/controller across every promoted asset.
+    func promote(_ content: Content) {
+        cancelMotion()
+        UIView.performWithoutAnimation {
+            host.rootView = AnyView(content)
+            moving.transform = .identity
+            view.setNeedsLayout()
+        }
+    }
     func gestureRecognizerShouldBegin(_ gestureRecognizer: UIGestureRecognizer) -> Bool {
-        !exiting
+        if exiting {
+            if gestureRecognizer === swipePan { SwipeFrameMetrics.shared.blockedTransition() }
+            return false
+        }
+        return true
     }
     func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer, shouldReceive touch: UITouch) -> Bool {
+        // A drag may start on a play button or media action. UIKit cancels
+        // the button's touch only after the pan actually recognizes.
+        if gestureRecognizer === swipePan {
+            if exiting { SwipeFrameMetrics.shared.blockedTransition(); return false }
+            return true
+        }
+        guard !exiting else { return false }
         var hit = touch.view
         while let node = hit {
             if node is UIControl { return false }
             if node === view { break }
             hit = node.superview
         }
-        return !exiting
+        return true
+    }
+    func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer, shouldRecognizeSimultaneouslyWith otherGestureRecognizer: UIGestureRecognizer) -> Bool {
+        // Permit the card pan to coexist with descendant tap recognizers;
+        // don't compete with navigation or gestures outside this card.
+        guard gestureRecognizer === swipePan,
+              otherGestureRecognizer is UITapGestureRecognizer,
+              otherGestureRecognizer.view !== view,
+              let otherView = otherGestureRecognizer.view,
+              otherView.isDescendant(of: moving) else { return false }
+        return true
     }
     @objc private func tapped(_ gesture: UITapGestureRecognizer) {
         if !exiting && !panning { doubleTap() }
@@ -232,6 +289,7 @@ final class NativeSwipeController<Content: View>: UIViewController, UIGestureRec
         guard !exiting else { return }
         switch gesture.state {
         case .began:
+            SwipeFrameMetrics.shared.began()
             let currentTransform = moving.layer.presentation()?.affineTransform() ?? moving.transform
             generation += 1
             animator?.stopAnimation(true); animator = nil
@@ -257,10 +315,12 @@ final class NativeSwipeController<Content: View>: UIViewController, UIGestureRec
             let horizontal = abs(p.x) >= abs(p.y)
             let distance = horizontal ? abs(p.x) : abs(p.y)
             let speed = horizontal ? abs(v.x) : abs(v.y)
-            if let action = direction(p), distance >= threshold || (distance > 24 && speed > 650), allowed(action) {
-                animate(action, velocity: v)
-            } else { springBack() }
+            if let action = direction(p), distance >= threshold || (distance > 24 && speed > 650) {
+                if allowed(action) { animate(action, velocity: v) }
+                else { SwipeFrameMetrics.shared.blockedPermission(); springBack() }
+            } else { SwipeFrameMetrics.shared.tooShort(); springBack() }
         case .cancelled, .failed:
+            SwipeFrameMetrics.shared.cancelled()
             panning = false; springBack()
         default: break
         }
@@ -288,7 +348,7 @@ final class NativeSwipeController<Content: View>: UIViewController, UIGestureRec
             let target = CGPoint(x: sign * distance, y: translation.y * 0.3)
             let remaining = max(1, abs(target.x - translation.x))
             let speed = max(1800, abs(velocity.x))
-            let duration = max(0.16, min(0.30, remaining / speed))
+            let duration = max(0.12, min(0.22, remaining / speed))
             let next = UIViewPropertyAnimator(duration: Double(duration), curve: .easeOut) { [weak self] in
                 guard let self else { return }
                 self.moving.transform = self.transform(target)
@@ -320,7 +380,8 @@ final class NativeSwipeController<Content: View>: UIViewController, UIGestureRec
         stopFrameSampling()
         let accepted = commit(action)
         if accepted && action.horizontal {
-            // The old controller stays offscreen until SwiftUI replaces it.
+            // The next asset is promoted in this same controller.
+            SwipeFrameMetrics.shared.committed()
             return
         }
         exiting = false

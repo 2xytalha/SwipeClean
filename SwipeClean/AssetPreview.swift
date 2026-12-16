@@ -1,6 +1,7 @@
 import SwiftUI
 import Photos
 import AVKit
+import AVFoundation
 
 struct AssetPreview: View {
     let asset: PHAsset
@@ -17,6 +18,7 @@ struct AssetPreview: View {
     @State private var videoRequest: PHImageRequestID?
     @State private var player: AVPlayer?
     @State private var playing = false
+    @State private var cardVideoPaused = false
     @State private var videoFailed = false
     @State private var generation = UUID()
     @Environment(\.scenePhase) private var scenePhase
@@ -27,7 +29,24 @@ struct AssetPreview: View {
             ZStack {
                 Color.black.opacity(cardMode ? 1 : 0.92)
                 if playing, let player {
-                    VideoPlayer(player: player)
+                    if cardMode {
+                        SwipeVideoLayer(player: player).allowsHitTesting(false)
+                        Button {
+                            if player.timeControlStatus == .playing { player.pause(); cardVideoPaused = true }
+                            else {
+                                let time = player.currentTime().seconds
+                                let duration = player.currentItem?.duration.seconds ?? 0
+                                if duration.isFinite && duration > 0 && time >= duration - 0.1 {
+                                    player.seek(to: .zero)
+                                }
+                                player.play(); cardVideoPaused = false
+                            }
+                        } label: {
+                            Image(systemName: cardVideoPaused ? "play.fill" : "pause.fill")
+                                .font(.title2).padding(16).background(.ultraThinMaterial, in: Circle())
+                        }.buttonStyle(.plain).foregroundStyle(.white)
+                            .accessibilityLabel(cardVideoPaused ? Text("Play video") : Text("Pause"))
+                    } else { VideoPlayer(player: player) }
                 } else if let image = displayImage {
                     Image(uiImage: image)
                         .resizable()
@@ -127,6 +146,7 @@ struct AssetPreview: View {
                 let p = AVPlayer(playerItem: item)
                 player = p
                 playing = true
+                cardVideoPaused = false
                 p.play()
             }
         }
@@ -142,5 +162,26 @@ struct AssetPreview: View {
         player?.pause()
         player = nil
         playing = false
+        cardVideoPaused = false
     }
+}
+
+/// Inline cards use a noninteractive video layer, avoiding AVKit's competing
+/// scrub/pan recognizers. Full-screen playback keeps native VideoPlayer controls.
+private struct SwipeVideoLayer: UIViewRepresentable {
+    let player: AVPlayer
+    final class Surface: UIView {
+        override class var layerClass: AnyClass { AVPlayerLayer.self }
+        var playerLayer: AVPlayerLayer { layer as! AVPlayerLayer }
+    }
+    func makeUIView(context: Context) -> Surface {
+        let view = Surface()
+        view.isUserInteractionEnabled = false
+        view.backgroundColor = .black
+        view.playerLayer.videoGravity = .resizeAspect
+        view.playerLayer.player = player
+        return view
+    }
+    func updateUIView(_ view: Surface, context: Context) { view.playerLayer.player = player }
+    static func dismantleUIView(_ view: Surface, coordinator: ()) { view.playerLayer.player = nil }
 }

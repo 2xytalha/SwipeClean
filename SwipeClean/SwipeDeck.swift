@@ -14,7 +14,7 @@ struct SwipeDeck: View {
     @AppStorage("SwipeClean.reverse") private var reverse = false
     @AppStorage("SwipeClean.sensitivity") private var sensitivity = 90.0
     @AppStorage("SwipeClean.autoplay") private var autoplay = false
-    @State private var ready = false
+    @State private var readyRevision: String?
     @State private var committing = false
     @State private var burst = false
     @State private var preview = false
@@ -25,7 +25,7 @@ struct SwipeDeck: View {
 
     private typealias Action = SwipeMotionAction
     private var previewReady: Bool {
-        ready || CardImageCache.shared.cachedPreview(asset, allowNetwork: autoLoadCloudPreviews) != nil
+        readyRevision == CardImageCache.revisionKey(asset) || CardImageCache.shared.cachedPreview(asset, allowNetwork: autoLoadCloudPreviews) != nil
     }
     private var canDelete: Bool { previewReady && model.canMark(asset) }
     var body: some View {
@@ -43,18 +43,19 @@ struct SwipeDeck: View {
                     threshold: sensitivity,
                     reduceMotion: reduceMotion,
                     renderKey: renderKey,
+                    assetID: asset.localIdentifier,
                     allowed: canPerform,
                     commit: commit,
                     doubleTap: { if !committing { preview = true } }
                 ) {
                     frontCard
+                        .id(asset.localIdentifier)
                         .environment(\.locale, locale)
                         .environment(\.layoutDirection, layoutDirection)
                         .environment(\.colorScheme, colorScheme)
                         .environment(\.dynamicTypeSize, dynamicType)
                         .tint(DustletBrand.indigo)
                 }
-                .id(asset.localIdentifier)
             }.frame(maxHeight: .infinity).clipped()
             HStack(spacing: 7) {
                 control("xmark", "Delete", .red, prominent: true) { perform(.delete) }.disabled(!canDelete)
@@ -68,6 +69,7 @@ struct SwipeDeck: View {
 
         }
         .onDisappear { motion.cancel() }
+        .onChange(of: asset.localIdentifier) { _, _ in burst = false }
         .accessibilityAction(named: Text("Keep")) { perform(.keep) }
         .accessibilityAction(named: Text("Mark for deletion")) { if canDelete { perform(.delete) } }
         .accessibilityAction(named: Text("Add to favorites")) { perform(.favorite) }
@@ -86,7 +88,11 @@ struct SwipeDeck: View {
     }
     private var frontCard: some View {
                 ZStack(alignment: .bottomLeading) {
-                    AssetPreview(asset: asset, cardMode: true, autoplay: autoplay, onReady: { ready = $0 })
+                    AssetPreview(asset: asset, cardMode: true, autoplay: autoplay, onReady: { value in
+                        let revision = CardImageCache.revisionKey(asset)
+                        if value && model.remaining.first?.localIdentifier == asset.localIdentifier { readyRevision = revision }
+                        else if readyRevision == revision { readyRevision = nil }
+                    })
                     LinearGradient(colors: [.clear, .black.opacity(0.8)], startPoint: .center, endPoint: .bottom).allowsHitTesting(false)
                     SwipeCardMetadata(
                         asset: asset,

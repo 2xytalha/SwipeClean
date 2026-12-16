@@ -338,7 +338,7 @@ struct ContentView: View {
         VStack(spacing: 10) {
                             dashboard
                             if let asset = model.remaining.first {
-                                SwipeDeck(asset: asset, model: model).id(asset.localIdentifier)
+                                SwipeDeck(asset: asset, model: model)
                                     .transition(.identity)
                             } else if model.scanProgress != nil && !model.resultsReady(model.filter) {
                                 Spacer()
