@@ -166,3 +166,16 @@
 "Live Photos" = "صور Live Photo";
 "Burst photos" = "لقطات متتابعة";
 "Recommended shot — review before deleting" = "لقطة موصى بها — راجعها قبل الحذف";
+
+"Security and privacy" = "الأمان والخصوصية";
+"App lock" = "قفل التطبيق";
+"Lock after leaving" = "القفل بعد المغادرة";
+"Immediately" = "فورًا";
+"1 minute" = "دقيقة واحدة";
+"5 minutes" = "٥ دقائق";
+"15 minutes" = "١٥ دقيقة";
+"Unlock Dustlet" = "فتح قفل Dustlet";
+"Confirm your Dustlet lock settings" = "تأكيد إعدادات القفل";
+"Could not verify your identity. Try again or check your device passcode settings." = "تعذّر التحقق من هويتك. حاول مجددًا أو راجع إعدادات رمز دخول الجهاز.";
+"Use Face ID, Touch ID or your device passcode. App lock also hides previews in the app switcher." = "استخدم بصمة الوجه أو بصمة الإصبع أو رمز دخول الجهاز. يخفي القفل أيضًا المعاينة في مبدّل التطبيقات.";
+"Organize photos, contacts, calendars and reminders in one place." = "نظّم الصور وجهات الاتصال والتقويمات والتذكيرات في مكان واحد.";

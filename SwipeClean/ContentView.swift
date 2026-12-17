@@ -40,7 +40,6 @@ struct ContentView: View {
     @State private var personal = false
     @State private var people = false
     @State private var life = false
-    @State private var files = false
     @AppStorage("Dustlet.onboarding.v4") private var onboarded = false
     @AppStorage("SwipeClean.swipeGuide.v3") private var swipeGuided = false
     @State private var swipeGuide = false
@@ -130,7 +129,6 @@ struct ContentView: View {
         reviewPresentations
         .sheet(isPresented: $people) { PeopleView() }
         .sheet(isPresented: $life) { LifeView() }
-        .sheet(isPresented: $files) { FileStudioView() }
         .sheet(isPresented: $albumTools) { AlbumToolsView(model: model) }
         .sheet(isPresented: $studio) {
             NavigationStack {
@@ -298,7 +296,6 @@ struct ContentView: View {
                     tile("Photos and videos", icon: "photo.on.rectangle.angled", detail: Text("Smart cleaning")) { openClean() }
                     tile("People", icon: "person.crop.circle", detail: Text("Contacts and groups")) { people = true }
                     tile("Life organizer", icon: "calendar", detail: Text("Calendar and reminders")) { life = true }
-                    tile("File Studio", icon: "folder", detail: Text("Files and audio")) { files = true }
                 }
                 Text("Quick tools").font(.title2.bold()).accessibilityAddTraits(.isHeader)
                 LazyVGrid(columns: columns, spacing: 12) {
@@ -329,7 +326,6 @@ struct ContentView: View {
                 LazyVGrid(columns: columns, spacing: 12) {
                     tile("People", icon: "person.crop.circle", detail: Text("Contacts and groups")) { people = true }
                     tile("Life organizer", icon: "calendar", detail: Text("Calendar and reminders")) { life = true }
-                    tile("File Studio", icon: "folder", detail: Text("Files and audio")) { files = true }
                 }
             }.padding(18)
         }.dustletBackground()
@@ -592,6 +588,7 @@ struct ContentView: View {
                     DustletModuleHeader(symbol: "gearshape", title: "Settings", subtitle: "Make Dustlet work the way you like.")
                         .listRowInsets(EdgeInsets()).listRowBackground(Color.clear).listRowSeparator(.hidden)
                 }
+                LockSettings()
                 Section("Appearance") {
                     Picker("Theme", selection: $appearance) {
                         Text("System").tag("system")
@@ -621,13 +618,6 @@ struct ContentView: View {
                 Section("Privacy controls") {
                     Button { personal = true } label: { Label("Personal intelligence", systemImage: "brain") }
                     Button { if let url = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(url) } } label: { Label("Manage permissions", systemImage: "hand.raised") }
-                }
-                Section {
-                    Button {
-                        UIPasteboard.general.string = CardImageCache.shared.report()
-                    } label: { Label("Copy swipe performance report", systemImage: "waveform.path.ecg") }
-                } footer: {
-                    Text("Copies anonymous preview buffer statistics to the clipboard. No photo names or identifiers are included.")
                 }
                 Section("Safety") {
                     Toggle("Protect favorites", isOn: $protectFavorites)

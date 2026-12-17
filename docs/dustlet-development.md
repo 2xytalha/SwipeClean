@@ -71,3 +71,6 @@ Separate album/RAW metadata from native swipe permissions and root rendering. De
 
 ## v0.5.15
 Persistent native swipe controller, control-touch pan arbitration, inline noninteractive video layer with play/pause, revision-keyed readiness, shorter exit and expanded anonymous gesture diagnostics. Full-screen native video controls preserved. Build 21 unsigned; device QA pending.
+
+## Phase 4A — v0.6.0 build 22
+Optional device-owner authentication on launch and after backgrounding (immediate, 1, 5 or 15 minutes). Lock changes require authentication. An opaque privacy window covers previews while enabled. File Studio and swipe diagnostics retired by request, including the audio workspace. Media Studio and contact exports remain. Physical-device checks pending for cancellation, relaunch, passcode fallback, timeout boundaries, sheets and switcher privacy. No store upload.

@@ -163,3 +163,16 @@
 "Live Photos" = "Live Photos";
 "Burst photos" = "बर्स्ट फ़ोटो";
 "Recommended shot — review before deleting" = "सुझाई गई तस्वीर — हटाने से पहले जाँचें";
+
+"Security and privacy" = "सुरक्षा और गोपनीयता";
+"App lock" = "ऐप लॉक";
+"Lock after leaving" = "बाहर जाने के बाद लॉक करें";
+"Immediately" = "तुरंत";
+"1 minute" = "1 मिनट";
+"5 minutes" = "5 मिनट";
+"15 minutes" = "15 मिनट";
+"Unlock Dustlet" = "Dustlet अनलॉक करें";
+"Confirm your Dustlet lock settings" = "लॉक सेटिंग की पुष्टि करें";
+"Could not verify your identity. Try again or check your device passcode settings." = "पहचान की पुष्टि नहीं हो सकी। फिर प्रयास करें या डिवाइस पासकोड सेटिंग जाँचें।";
+"Use Face ID, Touch ID or your device passcode. App lock also hides previews in the app switcher." = "Face ID, Touch ID या डिवाइस पासकोड का उपयोग करें। ऐप लॉक ऐप स्विचर में प्रीव्यू भी छिपाता है।";
+"Organize photos, contacts, calendars and reminders in one place." = "फ़ोटो, संपर्क, कैलेंडर और रिमाइंडर एक जगह व्यवस्थित करें।";

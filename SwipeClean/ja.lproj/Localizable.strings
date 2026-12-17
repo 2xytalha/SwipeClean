@@ -166,3 +166,16 @@
 "Live Photos" = "Live Photos";
 "Burst photos" = "バースト写真";
 "Recommended shot — review before deleting" = "おすすめの写真 — 削除前に確認";
+
+"Security and privacy" = "セキュリティとプライバシー";
+"App lock" = "アプリロック";
+"Lock after leaving" = "アプリを離れてからロック";
+"Immediately" = "すぐに";
+"1 minute" = "1分";
+"5 minutes" = "5分";
+"15 minutes" = "15分";
+"Unlock Dustlet" = "Dustletのロックを解除";
+"Confirm your Dustlet lock settings" = "ロック設定を確認してください";
+"Could not verify your identity. Try again or check your device passcode settings." = "認証できませんでした。再試行するか、パスコード設定を確認してください。";
+"Use Face ID, Touch ID or your device passcode. App lock also hides previews in the app switcher." = "Face ID、Touch ID、または端末のパスコードを使用します。アプリスイッチャーのプレビューも非表示になります。";
+"Organize photos, contacts, calendars and reminders in one place." = "写真、連絡先、カレンダー、リマインダーをまとめて管理できます。";

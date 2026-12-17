@@ -163,3 +163,16 @@
 "Live Photos" = "Live Photos";
 "Burst photos" = "Серийные снимки";
 "Recommended shot — review before deleting" = "Рекомендуемый кадр — проверьте перед удалением";
+
+"Security and privacy" = "Безопасность и конфиденциальность";
+"App lock" = "Блокировка приложения";
+"Lock after leaving" = "Блокировать после выхода";
+"Immediately" = "Сразу";
+"1 minute" = "1 минута";
+"5 minutes" = "5 минут";
+"15 minutes" = "15 минут";
+"Unlock Dustlet" = "Разблокировать Dustlet";
+"Confirm your Dustlet lock settings" = "Подтвердите настройки блокировки";
+"Could not verify your identity. Try again or check your device passcode settings." = "Ошибка проверки. Повторите попытку или проверьте код-пароль устройства.";
+"Use Face ID, Touch ID or your device passcode. App lock also hides previews in the app switcher." = "Используйте Face ID, Touch ID или код-пароль устройства. Блокировка также скрывает содержимое в переключателе приложений.";
+"Organize photos, contacts, calendars and reminders in one place." = "Управляйте фото, контактами, календарями и напоминаниями в одном месте.";

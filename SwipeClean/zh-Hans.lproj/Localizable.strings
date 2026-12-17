@@ -166,3 +166,16 @@
 "Live Photos" = "实况照片";
 "Burst photos" = "连拍照片";
 "Recommended shot — review before deleting" = "推荐照片 — 删除前请检查";
+
+"Security and privacy" = "安全与隐私";
+"App lock" = "应用锁";
+"Lock after leaving" = "离开后锁定";
+"Immediately" = "立即";
+"1 minute" = "1 分钟";
+"5 minutes" = "5 分钟";
+"15 minutes" = "15 分钟";
+"Unlock Dustlet" = "解锁 Dustlet";
+"Confirm your Dustlet lock settings" = "确认锁定设置";
+"Could not verify your identity. Try again or check your device passcode settings." = "验证失败。请重试或检查设备密码设置。";
+"Use Face ID, Touch ID or your device passcode. App lock also hides previews in the app switcher." = "使用面容 ID、触控 ID 或设备密码。启用应用锁还会隐藏应用切换器中的预览。";
+"Organize photos, contacts, calendars and reminders in one place." = "集中管理照片、联系人、日历和提醒事项。";

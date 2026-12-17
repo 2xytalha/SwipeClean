@@ -166,3 +166,16 @@
 "Live Photos" = "Live Photos";
 "Burst photos" = "Serienbilder";
 "Recommended shot — review before deleting" = "Empfohlene Aufnahme – vor dem Löschen prüfen";
+
+"Security and privacy" = "Sicherheit und Datenschutz";
+"App lock" = "App-Sperre";
+"Lock after leaving" = "Nach Verlassen sperren";
+"Immediately" = "Sofort";
+"1 minute" = "1 Minute";
+"5 minutes" = "5 Minuten";
+"15 minutes" = "15 Minuten";
+"Unlock Dustlet" = "Dustlet entsperren";
+"Confirm your Dustlet lock settings" = "Sperreinstellungen bestätigen";
+"Could not verify your identity. Try again or check your device passcode settings." = "Bestätigung fehlgeschlagen. Erneut versuchen oder Gerätecode prüfen.";
+"Use Face ID, Touch ID or your device passcode. App lock also hides previews in the app switcher." = "Nutze Face ID, Touch ID oder den Gerätecode. Die App-Sperre verbirgt auch die Vorschau im App-Umschalter.";
+"Organize photos, contacts, calendars and reminders in one place." = "Fotos, Kontakte, Kalender und Erinnerungen an einem Ort verwalten.";

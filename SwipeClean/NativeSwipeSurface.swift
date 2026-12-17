@@ -76,47 +76,6 @@ enum SwipeMotionAction: Hashable, CaseIterable {
     }
 }
 
-// Aggregate callback cadence during gestures only; no image identifiers or recording.
-@MainActor
-final class SwipeFrameMetrics {
-    static let shared = SwipeFrameMetrics()
-    private var samples = 0
-    private var late = 0
-    private var maxGap: Double = 0
-    private(set) var panBegins = 0
-    private(set) var transitionBlocked = 0
-    private(set) var permissionBlocked = 0
-    private(set) var shortGestures = 0
-    private(set) var cancelledGestures = 0
-    private(set) var horizontalCommits = 0
-    private(set) var controllerCreations = 0
-    func began() { panBegins += 1 }
-    func blockedTransition() { transitionBlocked += 1 }
-    func blockedPermission() { permissionBlocked += 1 }
-    var rawTiny = 0, rawLonger = 0, fullStrokeAccepted = 0
-    var tiny = 0, medium = 0, long = 0, vertical = 0, recovered = 0
-    var snapshotMax = 0, commitMax = 0, promotionMax = 0
-    func tooShort(horizontal: Bool, distance: CGFloat) {
-        shortGestures += 1
-        if !horizontal { vertical += 1 }
-        else if distance < 18 { tiny += 1 }
-        else if distance < 40 { medium += 1 }
-        else { long += 1 }
-    }
-    func cancelled() { cancelledGestures += 1 }
-    func committed() { horizontalCommits += 1 }
-    func created() { controllerCreations += 1 }
-    func record(gap: Double, expected: Double) {
-        guard gap > 0, expected > 0 else { return }
-        samples += 1
-        if gap > expected * 1.5 { late += 1 }
-        maxGap = max(maxGap, gap)
-    }
-    var report: String {
-        "Motion callback samples: \(samples), late: \(late), max gap: \(Int(maxGap * 1000)) ms\nPans: \(panBegins), committed: \(horizontalCommits), short: \(shortGestures), cancelled: \(cancelledGestures)\nBlocked by transition: \(transitionBlocked), permission: \(permissionBlocked), controllers created: \(controllerCreations)\nShort X (<18/18-39/40+ pt): \(tiny)/\(medium)/\(long), vertical: \(vertical), extra flicks: \(recovered)\nMax ms snapshot/commit/await promotion: \(snapshotMax)/\(commitMax)/\(promotionMax)\nPan X <18 / raw X >=18 among those / accepted via raw: \(rawTiny)/\(rawLonger)/\(fullStrokeAccepted)"
-    }
-}
-
 @MainActor
 final class SwipeMotionDriver: ObservableObject {
     fileprivate var request: ((SwipeMotionAction) -> Void)?
@@ -179,14 +138,11 @@ final class NativeSwipeController<Content: View>: UIViewController, UIGestureRec
     private let feedback = UIImageView()
     private let haptic = UIImpactFeedbackGenerator(style: .medium)
     private var animator: UIViewPropertyAnimator?
-    private var displayLink: CADisplayLink?
-    private var lastFrameTime: CFTimeInterval?
     private var exiting = false
     private var panning = false
     private var translation = CGPoint.zero
     private var touchStart: TimeInterval = 0
     private var peakX: CGFloat = 0
-    private var awaitingPromotion: TimeInterval?
     private var panOrigin = CGPoint.zero
     private var panPermissions = Set<SwipeMotionAction>()
     private var feedbackAction: SwipeMotionAction?
@@ -208,7 +164,6 @@ final class NativeSwipeController<Content: View>: UIViewController, UIGestureRec
 
     override func viewDidLoad() {
         super.viewDidLoad()
-        SwipeFrameMetrics.shared.created()
         view.backgroundColor = .clear
         view.clipsToBounds = true
         moving.backgroundColor = .clear
@@ -271,10 +226,6 @@ final class NativeSwipeController<Content: View>: UIViewController, UIGestureRec
     }
     /// Keep the same gesture recognizer/controller across every promoted asset.
     func promote(_ content: Content) {
-        if let start = awaitingPromotion {
-            let metrics = SwipeFrameMetrics.shared
-            metrics.promotionMax = max(metrics.promotionMax, Int((CACurrentMediaTime() - start) * 1000))
-        }
         cancelMotion()
         UIView.performWithoutAnimation {
             host.rootView = AnyView(content)
@@ -284,7 +235,6 @@ final class NativeSwipeController<Content: View>: UIViewController, UIGestureRec
     }
     func gestureRecognizerShouldBegin(_ gestureRecognizer: UIGestureRecognizer) -> Bool {
         if exiting {
-            if gestureRecognizer === swipePan { SwipeFrameMetrics.shared.blockedTransition() }
             return false
         }
         return true
@@ -345,28 +295,11 @@ final class NativeSwipeController<Content: View>: UIViewController, UIGestureRec
         feedback.alpha = amount
         feedback.transform = CGAffineTransform(scaleX: max(0.35, amount), y: max(0.35, amount))
     }
-    private func startFrameSampling() {
-        guard displayLink == nil else { return }
-        lastFrameTime = nil
-        let link = CADisplayLink(target: self, selector: #selector(sampleFrame(_:)))
-        link.add(to: .main, forMode: .common)
-        displayLink = link
-    }
-    private func stopFrameSampling() {
-        displayLink?.invalidate(); displayLink = nil; lastFrameTime = nil
-    }
-    @objc private func sampleFrame(_ link: CADisplayLink) {
-        if let lastFrameTime {
-            SwipeFrameMetrics.shared.record(gap: link.timestamp - lastFrameTime, expected: link.targetTimestamp - link.timestamp)
-        }
-        lastFrameTime = link.timestamp
-    }
     @objc private func drag(_ gesture: CardPan) {
         guard !exiting else { return }
         switch gesture.state {
         case .began:
             peakX = gesture.stroke(in: view).x
-            SwipeFrameMetrics.shared.began()
             let currentTransform = moving.layer.presentation()?.affineTransform() ?? moving.transform
             generation += 1
             animator?.stopAnimation(true); animator = nil
@@ -374,7 +307,6 @@ final class NativeSwipeController<Content: View>: UIViewController, UIGestureRec
             panOrigin = CGPoint(x: currentTransform.tx, y: currentTransform.ty)
             panPermissions = Set(SwipeMotionAction.allCases.filter { allowed($0) })
             panning = true
-            startFrameSampling()
             haptic.prepare()
             fallthrough
         case .changed:
@@ -405,32 +337,20 @@ final class NativeSwipeController<Content: View>: UIViewController, UIGestureRec
                 && distance >= abs(p.y) * 1.4 && elapsed > 0 && elapsed <= 0.20
                 && distance >= elapsed * 300 && p.x * v.x >= 0
                 && (abs(peakX) < 10 || (p.x * peakX > 0 && distance + 6 >= abs(peakX)))
-            let smallPan = abs(gesture.translation(in: view).x) < 18 && horizontal
-            if smallPan {
-                SwipeFrameMetrics.shared.rawTiny += 1
-                if distance >= 18 { SwipeFrameMetrics.shared.rawLonger += 1 }
-            }
-            let extra = sustained && !flick && distance < threshold
             if let action = direction(p), distance >= threshold || flick || sustained {
                 if allowed(action) {
                     if horizontal && gesture.delta == p && distance >= 18 && distance < threshold {
                         let peak = gesture.peak
                         guard abs(peak) < 10 || (peak * p.x > 0 && distance + 6 >= abs(peak)) else {
-                            SwipeFrameMetrics.shared.tooShort(horizontal: true, distance: distance)
                             springBack()
                             return
                         }
                     }
-                    if smallPan && distance >= 18 {
-                        SwipeFrameMetrics.shared.fullStrokeAccepted += 1
-                    }
-                    if extra { SwipeFrameMetrics.shared.recovered += 1 }
                     animate(action, velocity: v)
                 }
-                else { SwipeFrameMetrics.shared.blockedPermission(); springBack() }
-            } else { SwipeFrameMetrics.shared.tooShort(horizontal: horizontal, distance: distance); springBack() }
+                else { springBack() }
+            } else { springBack() }
         case .cancelled, .failed:
-            SwipeFrameMetrics.shared.cancelled()
             panning = false; springBack()
         default: break
         }
@@ -445,7 +365,6 @@ final class NativeSwipeController<Content: View>: UIViewController, UIGestureRec
         generation += 1
         let token = generation
         exiting = true
-        startFrameSampling()
         haptic.impactOccurred()
         showFeedback(action, amount: 1)
         if reduceMotion {
@@ -461,10 +380,7 @@ final class NativeSwipeController<Content: View>: UIViewController, UIGestureRec
             let duration = max(0.12, min(0.22, remaining / speed))
             // Only the outgoing pixels animate. Promotion resets the live host
             // and its gesture state without waiting for the flight to finish.
-            let start = CACurrentMediaTime()
             let flight = moving.snapshotView(afterScreenUpdates: false)
-            let metrics = SwipeFrameMetrics.shared
-            metrics.snapshotMax = max(metrics.snapshotMax, Int((CACurrentMediaTime() - start) * 1000))
             flight?.bounds = moving.bounds
             flight?.center = moving.center
             flight?.transform = moving.transform
@@ -497,15 +413,9 @@ final class NativeSwipeController<Content: View>: UIViewController, UIGestureRec
     private func complete(_ action: SwipeMotionAction, token: Int) -> Bool {
         guard token == generation, exiting else { return false }
         animator = nil
-        stopFrameSampling()
-        let start = CACurrentMediaTime()
         let accepted = commit(action)
-        let metrics = SwipeFrameMetrics.shared
-        metrics.commitMax = max(metrics.commitMax, Int((CACurrentMediaTime() - start) * 1000))
         if accepted && action.horizontal {
             // The next asset is promoted in this same controller.
-            if generation == token { awaitingPromotion = CACurrentMediaTime() }
-            SwipeFrameMetrics.shared.committed()
             return true
         }
         exiting = false
@@ -521,14 +431,13 @@ final class NativeSwipeController<Content: View>: UIViewController, UIGestureRec
         exiting = false; panning = false; translation = .zero
         showFeedback(nil, amount: 0)
         applyPendingContent()
-        if reduceMotion { moving.transform = .identity; stopFrameSampling(); return }
+        if reduceMotion { moving.transform = .identity; return }
         let token = generation
         let next = UIViewPropertyAnimator(duration: 0.27, dampingRatio: 0.82) { [weak self] in self?.moving.transform = .identity }
         animator = next
         next.addCompletion { [weak self] _ in
             guard let self, self.generation == token else { return }
             self.animator = nil
-            self.stopFrameSampling()
         }
         next.startAnimation()
     }
@@ -541,8 +450,6 @@ final class NativeSwipeController<Content: View>: UIViewController, UIGestureRec
         }
     }
     func cancelMotion() {
-        awaitingPromotion = nil
-        stopFrameSampling()
         generation += 1
         animator?.stopAnimation(true); animator = nil
         exiting = false; panning = false; translation = .zero

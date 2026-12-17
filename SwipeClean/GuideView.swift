@@ -19,7 +19,7 @@ struct GuideView: View {
         ]
         let home: [(String, LocalizedStringKey, LocalizedStringKey)] = [
             ("sparkles", "Meet Dustlet", "A little less. A lot more."),
-            ("square.grid.2x2", "Everything in order", "Organize photos, contacts, calendars and files from one place."),
+            ("square.grid.2x2", "Everything in order", "Organize photos, contacts, calendars and reminders in one place."),
             ("hand.raised", "You're in control", "Review suggestions and confirm changes yourself. Permissions are requested only when needed."),
             ("lock.shield", "Private by design", "Processing stays on your device, without an account, ads or analytics."),
             ("brain", "Smarter over time", "Optional local learning helps you create personalized cleanup plans. Nothing is deleted automatically."),

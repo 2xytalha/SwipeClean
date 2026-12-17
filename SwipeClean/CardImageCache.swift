@@ -33,13 +33,6 @@ final class CardImageCache {
     private let maximumBytes = 64 * 1024 * 1024
     private var maximumFlights: Int { ProcessInfo.processInfo.isLowPowerModeEnabled ? 2 : 5 }
     private var capacity: Int { ProcessInfo.processInfo.isLowPowerModeEnabled ? 4 : 16 }
-    private var hits = 0
-    private var misses = 0
-    private var timeouts = 0
-    private var peakListeners = 0
-    private var retiredListeners = 0
-    private var memoryTrims = 0
-    private var completedRequests = 0
     private var evicted = Set<Key>()
 
     static func revisionKey(_ asset: PHAsset) -> String {
@@ -64,7 +57,6 @@ final class CardImageCache {
             if !next.isEmpty {
                 let wantedRevisions = Set(next.map { $0.key.revision })
                 let obsolete = listeners.filter { !wantedRevisions.contains($0.value.item.key.revision) }.map(\.key)
-                retiredListeners += obsolete.count
                 for id in obsolete { listeners.removeValue(forKey: id) }
             }
         }
@@ -79,13 +71,10 @@ final class CardImageCache {
         let entry = item(asset, network: allowNetwork)
         let id = UUID()
         listeners[id] = Listener(item: entry, callback: completion)
-        peakListeners = max(peakListeners, listeners.count)
         if let image = images[entry.key] {
-            hits += 1
             listeners[id]?.callback = nil
             completion(image)
         } else {
-            misses += 1
             evicted.remove(entry.key)
             failed.remove(entry.key) // explicit visible retry after a failed prefetch
             // Give the visible card priority over speculative work.
@@ -105,14 +94,9 @@ final class CardImageCache {
         pump()
     }
     func trimForMemoryPressure() {
-        memoryTrims += 1
         window = Array(window.prefix(2))
         evicted.removeAll()
         prune()
-    }
-    func report() -> String {
-        let bytes = images.values.reduce(0) { $0 + byteCost($1) }
-        return "Dustlet swipe diagnostics\nBuffer: \(images.count)/\(window.count)\nDecoded: \(bytes / 1_048_576) MiB\nRequests: \(flights.count) active, \(completedRequests) completed\nCache hits: \(hits), misses: \(misses)\nListeners: \(listeners.count), peak: \(peakListeners), retired: \(retiredListeners)\nUnavailable: \(failed.count), evicted: \(evicted.count), timeouts: \(timeouts), memory warnings: \(memoryTrims)\n" + SwipeFrameMetrics.shared.report
     }
     private var prioritized: [Item] {
         var seen = Set<Key>()
@@ -149,7 +133,6 @@ final class CardImageCache {
     private func finish(_ key: Key, token: UUID, image: UIImage?) {
         guard flights[key]?.token == token else { return }
         flights.removeValue(forKey: key)?.deadline.cancel()
-        completedRequests += 1
         if let image { store(image, for: key) } else { failed.insert(key) }
         let matching = listeners.filter { $0.value.item.key == key }.map(\.key)
         let callbacks = matching.compactMap { listeners[$0]?.callback }
@@ -182,7 +165,6 @@ final class CardImageCache {
             let deadline = Task { [weak self] in
                 do { try await Task.sleep(for: .seconds(12)) } catch { return }
                 guard let self, self.flights[entry.key]?.token == token else { return }
-                self.timeouts += 1
                 self.manager.cancelImageRequest(request)
                 self.finish(entry.key, token: token, image: nil)
             }

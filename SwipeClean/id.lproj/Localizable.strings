@@ -163,3 +163,16 @@
 "Live Photos" = "Live Photos";
 "Burst photos" = "Foto beruntun";
 "Recommended shot — review before deleting" = "Foto rekomendasi — tinjau sebelum menghapus";
+
+"Security and privacy" = "Keamanan dan privasi";
+"App lock" = "Kunci aplikasi";
+"Lock after leaving" = "Kunci setelah keluar";
+"Immediately" = "Segera";
+"1 minute" = "1 menit";
+"5 minutes" = "5 menit";
+"15 minutes" = "15 menit";
+"Unlock Dustlet" = "Buka kunci Dustlet";
+"Confirm your Dustlet lock settings" = "Konfirmasi pengaturan kunci";
+"Could not verify your identity. Try again or check your device passcode settings." = "Verifikasi gagal. Coba lagi atau periksa kode sandi perangkat.";
+"Use Face ID, Touch ID or your device passcode. App lock also hides previews in the app switcher." = "Gunakan Face ID, Touch ID, atau kode sandi perangkat. Kunci aplikasi juga menyembunyikan pratinjau di pengalih aplikasi.";
+"Organize photos, contacts, calendars and reminders in one place." = "Kelola foto, kontak, kalender, dan pengingat di satu tempat.";

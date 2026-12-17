@@ -2,12 +2,31 @@ import SwiftUI
 
 @main
 struct DustletApp: App {
+    @StateObject private var lock = AppLock()
+    @State private var entered = false
     @StateObject private var model = LibraryModel()
     @AppStorage("appearance") private var appearance = "system"
     @AppStorage("SwipeClean.language") private var language = "system"
     var body: some Scene {
         WindowGroup {
-            ContentView(model: model)
+            Group {
+                if entered || !lock.locked {
+                    ContentView(model: model)
+                        .environmentObject(lock)
+                        .onAppear { entered = true }
+                } else {
+                    LockScreen(lock: lock)
+                }
+            }
+            .onReceive(NotificationCenter.default.publisher(for: UIScene.willDeactivateNotification)) { note in
+                if let scene = note.object as? UIWindowScene { lock.obscure(scene) }
+            }
+            .onReceive(NotificationCenter.default.publisher(for: UIScene.didEnterBackgroundNotification)) { note in
+                if let scene = note.object as? UIWindowScene { lock.background(scene) }
+            }
+            .onReceive(NotificationCenter.default.publisher(for: UIScene.didActivateNotification)) { note in
+                if let scene = note.object as? UIWindowScene { lock.resume(scene) }
+            }
                 .id(language + "|" + appearance)
                 .preferredColorScheme(appearance == "dark" ? .dark : appearance == "light" ? .light : nil)
                 .environment(\.locale, AppLanguage.locale(language))

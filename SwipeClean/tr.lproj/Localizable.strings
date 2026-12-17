@@ -300,8 +300,6 @@
 "Contacts and groups" = "Kişiler ve gruplar";
 "Life organizer" = "Yaşam düzenleyici";
 "Calendar and reminders" = "Takvim ve hatırlatıcılar";
-"File Studio" = "Dosya Stüdyosu";
-"Files and audio" = "Dosyalar ve ses";
 "Full contacts access is required" = "Tam rehber erişimi gerekli";
 "The selected item is no longer available" = "Seçilen öğe artık erişilebilir değil";
 "Unable to open contact archive" = "Kişi arşivi açılamadı";
@@ -514,7 +512,6 @@
 "No account, ads or analytics. Processing stays on your device. Apple Photos may download iCloud previews; exported copies and backups are shared only when you choose." = "Hesap, reklam veya analiz takibi yok. İşlemler cihazında kalır. Apple Fotoğraflar iCloud önizlemelerini indirebilir; kopyalar ve yedekler yalnızca sen seçtiğinde paylaşılır.";
 "Meet Dustlet" = "Dustlet ile tanış";
 "Everything in order" = "Her şey yerli yerinde";
-"Organize photos, contacts, calendars and files from one place." = "Fotoğrafları, kişileri, takvimleri ve dosyaları tek yerden düzenle.";
 "You're in control" = "Kontrol sende";
 "Review suggestions and confirm changes yourself. Permissions are requested only when needed." = "Önerileri incele, değişiklikleri kendin onayla. İzinler yalnızca gerektiğinde istenir.";
 "Processing stays on your device, without an account, ads or analytics." = "Hesap, reklam veya analiz takibi olmadan işlemler cihazında kalır.";
@@ -530,7 +527,6 @@
 "Media tool" = "Medya aracı";
 "Review contacts, organize groups and protect your address book." = "Kişilerini incele, grupları düzenle ve rehberini koru.";
 "Review calendar events and reminders at your own pace." = "Takvim etkinliklerini ve hatırlatıcıları kendi hızında incele.";
-"Review files in folders you choose, and make audio copies." = "Seçtiğin klasörlerdeki dosyaları incele ve ses kopyaları oluştur.";
 "Create local cleanup suggestions, goals and rules." = "Cihazında temizlik önerileri, hedefler ve kurallar oluştur.";
 "Explore suggestions and review your media before removing anything." = "Önerileri keşfet, herhangi bir şeyi silmeden önce medyanı incele.";
 "Photo organization" = "Fotoğraf düzenleme";
@@ -583,5 +579,16 @@
 
 "On by default: visible photos and videos can load from iCloud. Turn off for a local-only review; you can still load individual items manually. A small rolling preview buffer prepares upcoming cards. Gallery scans never download from iCloud." = "Varsayılan olarak açık: ekranda görüntülenen fotoğraf ve videolar iCloud’dan yüklenebilir. Yalnızca cihazdaki medyayı incelemek için kapatabilirsin; istediğin öğeyi yine elle yükleyebilirsin. Küçük bir önizleme tamponu sıradaki kartları hazırlar. Galeri taraması iCloud’dan indirme yapmaz.";
 
-"Copy swipe performance report" = "Kaydırma performans raporunu kopyala";
-"Copies anonymous preview buffer statistics to the clipboard. No photo names or identifiers are included." = "Anonim önizleme tamponu ve hareket istatistiklerini panoya kopyalar. Fotoğraf adları veya kimlikleri içermez.";
+
+"Security and privacy" = "Güvenlik ve gizlilik";
+"App lock" = "Uygulama kilidi";
+"Lock after leaving" = "Uygulamadan çıkınca kilitle";
+"Immediately" = "Hemen";
+"1 minute" = "1 dakika";
+"5 minutes" = "5 dakika";
+"15 minutes" = "15 dakika";
+"Unlock Dustlet" = "Dustlet kilidini aç";
+"Confirm your Dustlet lock settings" = "Dustlet kilit ayarlarını onayla";
+"Could not verify your identity. Try again or check your device passcode settings." = "Kimliğin doğrulanamadı. Tekrar dene veya cihazının parola ayarlarını kontrol et.";
+"Use Face ID, Touch ID or your device passcode. App lock also hides previews in the app switcher." = "Face ID, Touch ID veya cihaz parolanı kullan. Kilit açıkken uygulama değiştiricideki önizleme de gizlenir.";
+"Organize photos, contacts, calendars and reminders in one place." = "Fotoğraflarını, kişilerini, takvimlerini ve anımsatıcılarını tek yerden yönet.";
