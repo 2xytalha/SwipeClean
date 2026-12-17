@@ -93,6 +93,7 @@ struct SmartResults: Codable {
     }
 }
 enum SmartScanner {
+    private typealias ThumbnailSample = (UInt64, String, Double, Double, Double, VNFeaturePrintObservation?, Bool)
     // Bounded local thumbnail scan; no network downloads and no original media changes.
     static func analyze(_ assets: [PHAsset], depth: ScanDepth, progress: @escaping (Double) async -> Void) async -> SmartResults {
         let manager = PHImageManager.default()
@@ -132,13 +133,13 @@ enum SmartScanner {
             if PHAssetResource.assetResources(for: asset).contains(where: { UTType($0.uniformTypeIdentifier)?.conforms(to: .rawImage) == true }) {
                 results.raw.insert(id)
             }
-            let sample: (UInt64, String, Double, Double, Double, VNFeaturePrintObservation?, Bool)? = autoreleasepool {
+            let sample: ThumbnailSample? = autoreleasepool { () -> ThumbnailSample? in
                 var image: UIImage?
                 manager.requestImage(for: asset, targetSize: CGSize(width: edge, height: edge), contentMode: .aspectFit, options: options) { value, _ in image = value }
                 guard let cg = image?.cgImage else { return nil }
                 let w = 64, h = 64
                 var bytes = [UInt8](repeating: 0, count: w*h)
-                let ok = bytes.withUnsafeMutableBytes { buffer -> Bool in
+                let ok = bytes.withUnsafeMutableBytes { (buffer: UnsafeMutableRawBufferPointer) -> Bool in
                     guard let ctx = CGContext(data: buffer.baseAddress, width: w, height: h, bitsPerComponent: 8, bytesPerRow: w, space: CGColorSpaceCreateDeviceGray(), bitmapInfo: CGImageAlphaInfo.none.rawValue) else { return false }
                     ctx.interpolationQuality = .medium
                     ctx.draw(cg, in: CGRect(x: 0, y: 0, width: w, height: h))
@@ -147,12 +148,19 @@ enum SmartScanner {
                 guard ok else { return nil }
                 var hash: UInt64 = 0
                 for y in 0..<8 { for x in 0..<8 {
-                    if bytes[(y*8+4)*w+x*7+3] > bytes[(y*8+4)*w+(x+1)*7+3] { hash |= UInt64(1) << (y*8+x) }
+                    let row = (y * 8 + 4) * w
+                    let left = row + x * 7 + 3
+                    let right = row + (x + 1) * 7 + 3
+                    let bit = y * 8 + x
+                    if bytes[left] > bytes[right] { hash |= UInt64(1) << bit }
                 }}
                 var sum = 0.0, sq = 0.0, n = 0.0
                 for y in 1..<63 { for x in 1..<63 {
                     let i = y*w+x
-                    let lap = Double(Int(bytes[i-1])+Int(bytes[i+1])+Int(bytes[i-w])+Int(bytes[i+w])-4*Int(bytes[i]))
+                    let horizontal = Int(bytes[i - 1]) + Int(bytes[i + 1])
+                    let vertical = Int(bytes[i - w]) + Int(bytes[i + w])
+                    let center = 4 * Int(bytes[i])
+                    let lap = Double(horizontal + vertical - center)
                     sum += lap; sq += lap*lap; n += 1
                 }}
                 let fingerprint = Data(SHA256.hash(data: Data(bytes))).base64EncodedString()
@@ -166,7 +174,10 @@ enum SmartScanner {
                     do { try handler.perform([request]); observation = request.results?.first } catch { observation = nil }
                     if !asset.mediaSubtypes.contains(.photoScreenshot) { eyes = EyeAssessment.possiblyClosed(cg) }
                 }
-                return (hash, "\(asset.pixelWidth)x\(asset.pixelHeight):"+fingerprint, sq/n - pow(sum/n,2), darkFraction, brightFraction, observation, eyes)
+                let key = "\(asset.pixelWidth)x\(asset.pixelHeight):" + fingerprint
+                let mean: Double = sum / n
+                let sharpness: Double = sq / n - pow(mean, 2.0)
+                return (hash, key, sharpness, darkFraction, brightFraction, observation, eyes)
             }
             if let (hash, key, sharpness, darkFraction, brightFraction, observation, closedEyes) = sample {
                 results.scanned += 1
