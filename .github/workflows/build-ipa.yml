@@ -15,10 +15,20 @@ concurrency:
   cancel-in-progress: true
 jobs:
   build:
-    runs-on: macos-26
+    runs-on: macos-15
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
+      - name: Select Xcode 26
+        run: |
+          set -euo pipefail
+          if ! xcodebuild -version | grep -q '^Xcode 26\.'; then
+            xcode_path=$(find /Applications -maxdepth 1 -type d -name 'Xcode_26*.app' ! -iname '*beta*' | sort -V | tail -1)
+            test -n "$xcode_path"
+            sudo xcode-select -s "$xcode_path/Contents/Developer"
+          fi
+          xcodebuild -version
+          xcrun --sdk iphoneos --show-sdk-version
       - name: Run review safety regression tests
         run: |
           swiftc SwipeClean/ReviewSafety.swift scripts/review-safety-tests.swift -o /tmp/dustlet-review-tests
